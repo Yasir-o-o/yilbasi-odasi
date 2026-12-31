@@ -1,0 +1,3474 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yılbaşı Oturma Odası</title>
+  <style>
+    :root {
+      --bg-void: #090506;
+      --burgundy-deep: #22080d;
+      --burgundy: #4f121d;
+      --pine-deep: #0c1f16;
+      --pine: #193b2c;
+      --gold: #e6c27a;
+      --gold-dim: rgba(230, 194, 122, 0.34);
+      --cream: #f5ecdc;
+      --cream-muted: rgba(245, 236, 220, 0.74);
+      --glass-bg: rgba(20, 9, 12, 0.78);
+      --glass-bg-strong: rgba(18, 9, 12, 0.92);
+      --glass-border: rgba(230, 194, 122, 0.25);
+      --shadow-deep: 0 20px 55px rgba(0, 0, 0, 0.65);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #1a0b0e 0%, var(--bg-void) 75%);
+      color: var(--cream);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    input, textarea, button, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    input[type="text"], textarea {
+      user-select: text;
+    }
+
+    /* Misafir Modu Gizleme Kuralları */
+    body.guest-mode .edit-only {
+      display: none !important;
+    }
+
+    body.guest-mode .ornament {
+      cursor: pointer;
+    }
+
+    /* ================= SAHNE (16:9 SABİT ORAN) ================= */
+    .viewport {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .stage {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      background: radial-gradient(ellipse at 55% 40%, #2b1318 0%, #15090b 65%, #0c0507 100%);
+      box-shadow: 0 0 90px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+    }
+
+    #tvVideoStaging {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      width: 320px;
+      height: 180px;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #tvVideo {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #000;
+    }
+
+    #roomBg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      z-index: 2;
+      transition: opacity 0.4s ease;
+    }
+
+    #roomBg.hidden { opacity: 0; }
+
+    .ambient-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(255, 175, 92, calc(var(--dimness, 0.16) * 0.25)) 0%, rgba(18, 6, 8, calc(var(--dimness, 0.16) * 0.85)) 100%),
+        rgba(14, 5, 7, calc(var(--dimness, 0.16) * 0.55));
+    }
+
+    /* ================= KAR CANVAS KATMANI ================= */
+    #snowCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    /* ================= TV PERSPEKTİF KATMANI ================= */
+    #tvPlane {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 640px;
+      height: 360px;
+      transform-origin: 0 0;
+      backface-visibility: visible;
+      z-index: 14;
+      background: transparent;
+      cursor: pointer;
+      transition: outline-color 0.22s ease, box-shadow 0.22s ease, background-color 0.25s ease;
+    }
+
+    #tvPlane.has-video {
+      background: #070405;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.82);
+    }
+
+    #tvPlane:hover {
+      outline: 2.5px solid rgba(230, 194, 122, 0.78);
+      box-shadow: 0 0 36px rgba(230, 194, 122, 0.34), inset 0 0 24px rgba(230, 194, 122, 0.12);
+    }
+
+    #tvPlane.dragover {
+      outline: 3.5px dashed var(--gold);
+      background: rgba(20, 9, 12, 0.55);
+      box-shadow: 0 0 44px rgba(230, 194, 122, 0.55);
+    }
+
+    #tvPlane.has-video::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(125deg, rgba(255, 240, 210, 0.08) 0%, transparent 42%, rgba(0, 0, 0, 0.15) 100%);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.75);
+      z-index: 3;
+    }
+
+    #tvCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    #tvPlane.has-video #tvCanvas { opacity: 1; }
+
+    .tv-hover-badge {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(22, 8, 12, 0.62), rgba(10, 5, 6, 0.72));
+      color: var(--cream);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    #tvPlane:not(.has-video):hover .tv-hover-badge,
+    #tvPlane.dragover .tv-hover-badge,
+    #tvPlane.tv-error .tv-hover-badge {
+      opacity: 1;
+    }
+
+    .tv-hover-badge svg { width: 52px; height: 52px; color: var(--gold); }
+    .tv-hover-badge span {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      color: var(--gold);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+    }
+    .tv-hover-badge small {
+      font-size: 15px;
+      color: var(--cream);
+      max-width: 440px;
+      line-height: 1.4;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+    }
+
+    /* ================= ETKİLEŞİMLİ ALANLAR ================= */
+    .hotspot {
+      position: absolute;
+      z-index: 12;
+      cursor: pointer;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+    }
+
+    .hotspot:hover {
+      border-color: rgba(230, 194, 122, 0.52);
+      background-color: rgba(230, 194, 122, 0.05);
+      box-shadow: 0 0 26px rgba(230, 194, 122, 0.24), inset 0 0 18px rgba(230, 194, 122, 0.12);
+    }
+
+    .stage.calibrating .hotspot,
+    .stage.calibrating #tvPlane { pointer-events: none; }
+
+    #windowHotspot {
+      inset: 0;
+      border-radius: 0;
+      border: none;
+      background: transparent;
+      z-index: 10;
+    }
+
+    #windowHotspot:hover {
+      background-color: rgba(230, 194, 122, 0.06);
+      box-shadow: inset 0 0 36px rgba(230, 194, 122, 0.26);
+    }
+
+    /* ================= PİKAP ANİMASYONLARI ================= */
+    #turntableHotspot { border-radius: 26px; }
+
+    .vinyl-fx {
+      position: absolute;
+      left: 5%;
+      top: 5%;
+      width: 78%;
+      height: 76%;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+
+    .vinyl-fx.playing { opacity: 1; }
+
+    .vinyl-glint {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        rgba(230, 194, 122, 0.42) 22deg,
+        transparent 52deg,
+        transparent 180deg,
+        rgba(230, 194, 122, 0.26) 206deg,
+        transparent 234deg
+      );
+      animation: spinVinyl 3.2s linear infinite;
+      filter: blur(1px);
+    }
+
+    .vinyl-ring {
+      position: absolute;
+      inset: 14%;
+      border-radius: 50%;
+      border: 1px solid rgba(230, 194, 122, 0.3);
+      box-shadow: 0 0 18px rgba(230, 194, 122, 0.22);
+    }
+
+    @keyframes spinVinyl {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .notes-layer {
+      position: absolute;
+      inset: -110% -20% 25% -20%;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .music-note {
+      position: absolute;
+      bottom: 8%;
+      color: var(--gold);
+      font-size: 18px;
+      text-shadow: 0 0 12px rgba(230, 194, 122, 0.85);
+      opacity: 0;
+      animation: floatNote 3.2s ease-out forwards;
+    }
+
+    @keyframes floatNote {
+      0% { opacity: 0; transform: translate(0, 0) scale(0.75) rotate(-8deg); }
+      18% { opacity: 0.95; }
+      75% { opacity: 0.58; }
+      100% { opacity: 0; transform: translate(var(--drift, 18px), -105px) scale(1.18) rotate(14deg); }
+    }
+
+    /* ================= AĞAÇ FOTOĞRAF SÜSLERİ ================= */
+    #ornamentsLayer {
+      position: absolute;
+      inset: 0;
+      z-index: 16;
+      pointer-events: none;
+    }
+
+    .ornament {
+      position: absolute;
+      pointer-events: auto;
+      transform: translate(-50%, 0);
+      transform-origin: top center;
+      cursor: grab;
+      touch-action: none;
+      z-index: 17;
+    }
+
+    .ornament:active { cursor: grabbing; z-index: 24; }
+
+    .ornament-sway {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: top center;
+      animation: ornamentSway var(--sway-dur, 4.2s) ease-in-out var(--sway-delay, 0s) infinite;
+    }
+
+    .ornament.dragging .ornament-sway { animation: none; transform: scale(1.06); }
+
+    @keyframes ornamentSway {
+      0%, 100% { transform: rotate(-2.4deg); }
+      50% { transform: rotate(2.4deg); }
+    }
+
+    .ornament-hook {
+      width: 10px;
+      height: 10px;
+      border: 1.5px solid var(--gold);
+      border-radius: 50%;
+      box-shadow: 0 0 6px rgba(230, 194, 122, 0.5);
+      margin-bottom: -2px;
+    }
+
+    .ornament-string {
+      width: 1.5px;
+      height: 11px;
+      background: linear-gradient(to bottom, var(--gold), rgba(230, 194, 122, 0.5));
+    }
+
+    .ornament-polaroid {
+      position: relative;
+      background: linear-gradient(165deg, #fbf4e6 0%, #eadbc2 100%);
+      padding: 4px 4px 13px 4px;
+      border-radius: 3px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 10px rgba(230, 194, 122, 0.18);
+      border: 1px solid rgba(230, 194, 122, 0.45);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .ornament:hover .ornament-polaroid {
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.7), 0 0 16px rgba(230, 194, 122, 0.5);
+      transform: scale(1.08);
+    }
+
+    .ornament-pin {
+      position: absolute;
+      top: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #f3d28e, #8f1d2c);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    }
+
+    .ornament-polaroid img {
+      display: block;
+      object-fit: cover;
+      border-radius: 1.5px;
+      pointer-events: none;
+    }
+
+    .ornament-caption {
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      bottom: 2px;
+      font-size: 7px;
+      line-height: 1;
+      text-align: center;
+      color: #4a2c2a;
+      font-family: var(--font-serif);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ornament[data-size="small"] .ornament-polaroid img { width: 32px; height: 32px; }
+    .ornament[data-size="medium"] .ornament-polaroid img { width: 46px; height: 46px; }
+    .ornament[data-size="large"] .ornament-polaroid img { width: 62px; height: 62px; }
+
+    /* ================= TOOLTIP & TOAST ================= */
+    #tooltip {
+      position: fixed;
+      z-index: 600;
+      pointer-events: none;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(18, 8, 11, 0.9);
+      border: 1px solid var(--gold-dim);
+      color: var(--cream);
+      font-size: 12.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      transform: translate(-50%, -125%);
+      transition: opacity 0.16s ease;
+      white-space: nowrap;
+    }
+
+    #tooltip.visible { opacity: 1; }
+
+    #toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 950;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(20, 10, 13, 0.92);
+      border: 1px solid var(--gold-dim);
+      color: var(--gold);
+      font-size: 13px;
+      backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-deep);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      max-width: min(92vw, 560px);
+      text-align: center;
+    }
+
+    #toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ================= ALT KONTROL ÇUBUĞU ================= */
+    .dock {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      box-shadow: var(--shadow-deep);
+      max-width: calc(100vw - 24px);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+
+    .dock.hidden-clean {
+      transform: translateX(-50%) translateY(120%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 24px;
+      background: rgba(230, 194, 122, 0.2);
+      margin: 0 3px;
+      flex-shrink: 0;
+    }
+
+    .dock-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--cream);
+      font-size: 12.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .dock-btn svg { width: 16px; height: 16px; color: var(--gold); flex-shrink: 0; }
+    .dock-btn:hover { background: rgba(230, 194, 122, 0.12); border-color: rgba(230, 194, 122, 0.28); }
+    .dock-btn.active {
+      background: linear-gradient(135deg, rgba(79, 18, 29, 0.85), rgba(25, 59, 44, 0.78));
+      border-color: rgba(230, 194, 122, 0.45);
+      color: var(--gold);
+    }
+
+    .dimmer-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 8px;
+      color: var(--cream-muted);
+      font-size: 12px;
+    }
+
+    .dimmer-wrap svg { width: 15px; height: 15px; color: var(--gold); }
+
+    #restoreDockBtn {
+      position: fixed;
+      bottom: 16px;
+      right: 18px;
+      z-index: 310;
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(20, 9, 12, 0.65);
+      border: 1px solid rgba(230, 194, 122, 0.28);
+      color: var(--gold);
+      font-size: 12px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+    }
+
+    #restoreDockBtn:hover { background: rgba(79, 18, 29, 0.85); }
+    #restoreDockBtn.visible { display: inline-flex; }
+
+    /* ================= RANGE SLIDER ================= */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(230, 194, 122, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid var(--burgundy-deep);
+      box-shadow: 0 0 8px rgba(230, 194, 122, 0.6);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid var(--burgundy-deep);
+      box-shadow: 0 0 8px rgba(230, 194, 122, 0.6);
+      cursor: pointer;
+    }
+
+    /* ================= PANELLER & MODALLAR ================= */
+    .panel {
+      position: fixed;
+      top: 50%;
+      right: 22px;
+      transform: translateY(-50%) translateX(28px);
+      z-index: 420;
+      width: min(390px, calc(100vw - 28px));
+      max-height: calc(100vh - 110px);
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(20px);
+      box-shadow: var(--shadow-deep);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .panel.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) translateX(0);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 18px;
+      border-bottom: 1px solid rgba(230, 194, 122, 0.16);
+      background: linear-gradient(90deg, rgba(79, 18, 29, 0.42), rgba(25, 59, 44, 0.32));
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-serif);
+      font-size: 16.5px;
+      color: var(--gold);
+    }
+
+    .panel-title svg { width: 18px; height: 18px; }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(230, 194, 122, 0.22);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--cream);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .icon-btn:hover { background: rgba(230, 194, 122, 0.15); border-color: var(--gold); color: var(--gold); }
+    .icon-btn.active { background: var(--burgundy); border-color: var(--gold); color: var(--gold); }
+    .icon-btn svg { width: 15px; height: 15px; }
+
+    .panel-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-body::-webkit-scrollbar { width: 6px; }
+    .panel-body::-webkit-scrollbar-thumb { background: rgba(230, 194, 122, 0.25); border-radius: 999px; }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(230, 194, 122, 0.45);
+      background: linear-gradient(135deg, var(--burgundy), #6d1a29);
+      color: var(--cream);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover { filter: brightness(1.15); }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(230, 194, 122, 0.26);
+      background: rgba(25, 59, 44, 0.45);
+      color: var(--cream);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover { background: rgba(25, 59, 44, 0.72); border-color: var(--gold); }
+
+    .btn-danger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(220, 90, 95, 0.4);
+      background: rgba(115, 22, 32, 0.5);
+      color: #f8c7c7;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .btn-danger:hover { background: rgba(150, 28, 40, 0.75); }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-row > * { flex: 1; }
+
+    .now-playing {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(230, 194, 122, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .track-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--gold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .time-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--cream-muted);
+    }
+
+    .time-row input[type="range"] { flex: 1; }
+
+    .transport-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .transport-main { display: flex; align-items: center; gap: 8px; }
+
+    .play-big {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, var(--burgundy), #741c2b);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .volume-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--cream-muted);
+    }
+
+    .volume-row input[type="range"] { flex: 1; }
+
+    .section-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: rgba(230, 194, 122, 0.72);
+    }
+
+    .save-badge {
+      font-size: 11px;
+      color: rgba(230, 194, 122, 0.78);
+      background: rgba(25, 59, 44, 0.45);
+      border: 1px solid rgba(230, 194, 122, 0.22);
+      border-radius: 999px;
+      padding: 5px 10px;
+      text-align: center;
+    }
+
+    .playlist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .playlist-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 12.5px;
+    }
+
+    .playlist-item:hover { background: rgba(230, 194, 122, 0.08); }
+    .playlist-item.active {
+      background: rgba(79, 18, 29, 0.55);
+      border-color: rgba(230, 194, 122, 0.38);
+      color: var(--gold);
+    }
+
+    .playlist-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .playlist-del {
+      background: transparent;
+      border: none;
+      color: var(--cream-muted);
+      cursor: pointer;
+      padding: 2px 6px;
+      font-size: 14px;
+      border-radius: 4px;
+    }
+
+    .playlist-del:hover { color: #ff9c9c; background: rgba(255, 255, 255, 0.06); }
+
+    .empty-hint {
+      font-size: 12.5px;
+      color: var(--cream-muted);
+      text-align: center;
+      padding: 14px 10px;
+      border: 1px dashed rgba(230, 194, 122, 0.2);
+      border-radius: var(--radius-sm);
+    }
+
+    .ambient-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: rgba(12, 31, 22, 0.48);
+      border: 1px solid rgba(230, 194, 122, 0.18);
+    }
+
+    .ambient-row { display: flex; align-items: center; gap: 10px; }
+
+    .ambient-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 138px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(230, 194, 122, 0.22);
+      background: rgba(0, 0, 0, 0.22);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .ambient-toggle.active {
+      background: rgba(79, 18, 29, 0.78);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .ambient-row input[type="range"] { flex: 1; }
+
+    /* ================= MODALLAR ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 700;
+      background: rgba(8, 3, 5, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: min(500px, 100%);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-deep);
+      overflow: hidden;
+    }
+
+    .dropzone {
+      margin: 18px;
+      padding: 34px 20px;
+      border: 1.5px dashed rgba(230, 194, 122, 0.42);
+      border-radius: var(--radius-md);
+      background: linear-gradient(155deg, rgba(79, 18, 29, 0.25), rgba(25, 59, 44, 0.22));
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .dropzone.dragover { border-color: var(--gold); background: rgba(230, 194, 122, 0.12); }
+    .dropzone h3 { font-family: var(--font-serif); color: var(--gold); font-size: 19px; font-weight: normal; }
+    .dropzone p { font-size: 13px; color: var(--cream-muted); line-height: 1.5; }
+
+    .memory-card { width: min(460px, 100%); }
+
+    .memory-photo-wrap {
+      background: linear-gradient(160deg, #faf2e2, #e5d2b3);
+      padding: 12px 12px 24px 12px;
+      border-radius: 6px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      margin-bottom: 10px;
+    }
+
+    .memory-photo-wrap img {
+      width: 100%;
+      max-height: 310px;
+      object-fit: cover;
+      display: block;
+      border-radius: 3px;
+    }
+
+    .memory-photo-caption {
+      margin-top: 10px;
+      text-align: center;
+      color: #462326;
+      font-family: var(--font-serif);
+      font-size: 14px;
+      line-height: 1.4;
+      min-height: 18px;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group label { font-size: 12px; color: var(--gold); }
+
+    .form-control {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(230, 194, 122, 0.25);
+      background: rgba(0, 0, 0, 0.32);
+      color: var(--cream);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .form-control:focus { border-color: var(--gold); }
+
+    .size-selector { display: flex; gap: 8px; }
+    .size-btn {
+      flex: 1;
+      padding: 7px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(230, 194, 122, 0.24);
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .size-btn.active { background: var(--burgundy); border-color: var(--gold); color: var(--gold); }
+
+    /* Paylaşım Modalı Özel */
+    .share-summary {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(12, 31, 22, 0.5);
+      border: 1px solid rgba(230, 194, 122, 0.22);
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: var(--cream);
+    }
+
+    .share-summary strong { color: var(--gold); }
+
+    .folder-tree {
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid rgba(230, 194, 122, 0.18);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #f3dfba;
+      white-space: pre;
+      overflow-x: auto;
+      user-select: text;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(79, 18, 29, 0.3);
+      border: 1px solid rgba(230, 194, 122, 0.22);
+      font-size: 12.5px;
+      line-height: 1.45;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      margin-top: 3px;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    /* ================= SİNEMA MODU ================= */
+    #cinemaModal {
+      position: fixed;
+      inset: 0;
+      z-index: 820;
+      background: rgba(6, 2, 4, 0.94);
+      backdrop-filter: blur(14px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 14px;
+    }
+
+    #cinemaModal.open { display: flex; }
+
+    .cinema-stage {
+      position: relative;
+      width: min(92vw, 1280px);
+      aspect-ratio: 16 / 9;
+      max-height: 76vh;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(230, 194, 122, 0.35);
+      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.85), 0 0 40px rgba(79, 18, 29, 0.45);
+    }
+
+    #cinemaVideoMount { width: 100%; height: 100%; }
+
+    .cinema-bar {
+      width: min(92vw, 900px);
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cinema-bar input[type="range"] { flex: 1; }
+
+    /* ================= HİZALAMA ================= */
+    #calibrationOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      background: rgba(8, 3, 5, 0.3);
+    }
+
+    #calibrationOverlay.active { display: block; }
+
+    #calibSvg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .calib-handle {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff4d2 0%, var(--gold) 55%, var(--burgundy) 100%);
+      border: 2px solid #fff;
+      box-shadow: 0 0 14px rgba(230, 194, 122, 0.95);
+      cursor: grab;
+      touch-action: none;
+      z-index: 55;
+    }
+
+    .calib-handle:active { cursor: grabbing; transform: translate(-50%, -50%) scale(1.22); }
+
+    .calib-handle::after {
+      content: attr(data-label);
+      position: absolute;
+      top: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(15, 7, 10, 0.88);
+      border: 1px solid var(--gold-dim);
+      color: var(--gold);
+      font-size: 10px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .calib-banner {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 520;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--gold);
+      box-shadow: var(--shadow-deep);
+      backdrop-filter: blur(14px);
+      font-size: 12.5px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .calib-banner.active { display: flex; }
+
+    .calib-tab {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(230, 194, 122, 0.28);
+      background: transparent;
+      color: var(--cream);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .calib-tab.active { background: var(--burgundy); border-color: var(--gold); color: var(--gold); }
+
+    @media (max-width: 960px) {
+      .dock-btn span.lbl, .dimmer-wrap span { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="viewport">
+    <div class="stage" id="stage">
+      <div id="tvVideoStaging">
+        <video id="tvVideo" playsinline preload="auto"></video>
+      </div>
+
+      <img id="roomBg" src="oda.jpg" alt="Yılbaşı Oturma Odası" />
+      <canvas id="snowCanvas"></canvas>
+
+      <div id="tvPlane" data-tooltip="Televizyon • Videoları izlemek için tıkla">
+        <canvas id="tvCanvas" width="640" height="360"></canvas>
+        <div class="tv-hover-badge" id="tvHoverBadge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="2" y="4" width="20" height="14" rx="2" />
+            <path d="M8 21h8M12 18v3M10 9l5 2.5-5 2.5V9z" />
+          </svg>
+          <span id="tvBadgeTitle">Yılbaşı Sineması</span>
+          <small id="tvBadgeSub">Videoları görmek veya oynatmak için tıkla</small>
+        </div>
+      </div>
+
+      <div id="windowHotspot" class="hotspot" data-tooltip="Pencere • Kar yoğunluğunu değiştirmek için tıkla"></div>
+      <div id="treeHotspot" class="hotspot" data-tooltip="Yılbaşı Ağacı • Polaroid fotoğraf süsü asmak için tıkla"></div>
+
+      <div id="turntableHotspot" class="hotspot" data-tooltip="Pikap • Müzik çalmak ve ortam sesleri için tıkla">
+        <div class="vinyl-fx" id="vinylFx">
+          <div class="vinyl-glint"></div>
+          <div class="vinyl-ring"></div>
+        </div>
+        <div class="notes-layer" id="notesLayer"></div>
+      </div>
+
+      <div id="ornamentsLayer"></div>
+      <div class="ambient-overlay" id="ambientOverlay"></div>
+
+      <div id="calibrationOverlay">
+        <svg id="calibSvg" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polygon id="calibPoly" fill="rgba(230, 194, 122, 0.14)" stroke="#e6c27a" stroke-width="0.35" stroke-dasharray="1.2 0.8" />
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hizalama Üst Çubuğu -->
+  <div class="calib-banner edit-only" id="calibBanner">
+    <span style="color: var(--gold); font-family: var(--font-serif);">Hizalama:</span>
+    <button class="calib-tab active" data-target="tv">TV 4 Köşe</button>
+    <button class="calib-tab" data-target="window">Pencere</button>
+    <button class="calib-tab" data-target="tree">Ağaç</button>
+    <button class="calib-tab" data-target="turntable">Pikap</button>
+    <button class="btn-secondary" id="calibResetBtn" style="padding:5px 10px; font-size:11.5px;">Varsayılan</button>
+    <button class="btn-primary" id="calibDoneBtn" style="padding:5px 12px; font-size:12px;">Kaydet ve Kapat</button>
+  </div>
+
+  <!-- Alt Kontrol Çubuğu -->
+  <nav class="dock" id="dock" aria-label="Oda Kontrolleri">
+    <button class="dock-btn" id="snowBtn" title="Kar Modunu Değiştir">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1" />
+      </svg>
+      <span class="lbl" id="snowBtnLabel">Kar: Orta</span>
+    </button>
+
+    <button class="dock-btn" id="tvBtn" title="Televizyon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="2" y="5" width="20" height="13" rx="2" />
+        <path d="M8 21h8M12 18v3" />
+      </svg>
+      <span class="lbl">TV</span>
+    </button>
+
+    <button class="dock-btn" id="musicBtn" title="Pikap ve Ortam Sesleri">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="2.5" />
+      </svg>
+      <span class="lbl">Pikap</span>
+    </button>
+
+    <button class="dock-btn edit-only" id="treeBtn" title="Yılbaşı Ağacına Fotoğraf As">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M12 3l-5 7h3l-4 6h4l-3 5h10l-3-5h4l-4-6h3l-5-7z" />
+      </svg>
+      <span class="lbl">Süs As</span>
+    </button>
+
+    <div class="dock-sep"></div>
+
+    <div class="dimmer-wrap" title="Ortam Loşluğu / Sıcak Işık">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+      </svg>
+      <span>Loşluk</span>
+      <input type="range" id="dimmerSlider" min="0" max="100" value="16" style="width: 78px;" />
+    </div>
+
+    <div class="dock-sep edit-only"></div>
+
+    <button class="dock-btn edit-only" id="calibBtn" title="TV ve Sahne Bölgelerini Hizala">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      </svg>
+      <span class="lbl">Hizala</span>
+    </button>
+
+    <button class="dock-btn edit-only" id="roomPhotoBtn" title="Oda Görselini Değiştir">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <circle cx="8.5" cy="10" r="1.5" />
+        <path d="M21 16l-5-5-4 4-2-2-5 5" />
+      </svg>
+      <span class="lbl">Oda</span>
+    </button>
+
+    <button class="dock-btn edit-only" id="shareBtn" title="Linkle Paylaşmak İçin Paketi Hazırla">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="18" cy="5" r="3" />
+        <circle cx="6" cy="12" r="3" />
+        <circle cx="18" cy="19" r="3" />
+        <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+      </svg>
+      <span class="lbl">Paylaş</span>
+    </button>
+
+    <div class="dock-sep"></div>
+
+    <button class="dock-btn" id="cleanViewBtn" title="Kontrolleri Gizle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+      <span class="lbl">Temiz Görünüm</span>
+    </button>
+  </nav>
+
+  <button id="restoreDockBtn" title="Kontrol Çubuğunu Göster">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M18 15l-6-6-6 6" />
+    </svg>
+    Kontroller
+  </button>
+
+  <!-- ================= TV PANELİ ================= -->
+  <aside class="panel" id="tvPanel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="2" y="5" width="20" height="13" rx="2" />
+          <path d="M8 21h8M12 18v3" />
+        </svg>
+        Televizyon
+      </div>
+      <button class="icon-btn" data-close-panel title="Kapat (ESC)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="panel-body">
+      <div class="btn-row">
+        <button class="btn-primary edit-only" id="tvUploadBtn">Video Yükle (MP4/WebM)</button>
+        <button class="btn-secondary" id="cinemaModeBtn">Sinema Modu</button>
+      </div>
+      <input type="file" id="tvFileInput" accept="video/mp4,video/webm,video/ogg,video/*" multiple hidden />
+
+      <div class="now-playing">
+        <div class="track-title" id="tvTrackTitle">Henüz video seçilmedi</div>
+        <div class="time-row">
+          <span id="tvCurrentTime">00:00</span>
+          <input type="range" id="tvSeek" min="0" max="1000" value="0" />
+          <span id="tvDuration">00:00</span>
+        </div>
+        <div class="transport-row">
+          <div class="transport-main">
+            <button class="icon-btn" id="tvPrevBtn" title="Önceki Video">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="icon-btn play-big" id="tvPlayBtn" title="Oynat / Duraklat">
+              <svg id="tvPlayIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button class="icon-btn" id="tvNextBtn" title="Sonraki Video">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+          </div>
+          <button class="btn-secondary edit-only" id="tvCalibQuickBtn" style="padding:6px 10px; font-size:11.5px;">4 Köşe Hizala</button>
+        </div>
+        <div class="volume-row">
+          <button class="icon-btn" id="tvMuteBtn" title="Sesi Aç / Kapat" style="width:26px; height:26px; font-size:12px;">🔊</button>
+          <input type="range" id="tvVolume" min="0" max="100" value="80" />
+          <span id="tvVolumeVal">80%</span>
+        </div>
+      </div>
+
+      <div class="section-label">Video Çalma Listesi</div>
+      <ul class="playlist" id="tvPlaylist"></ul>
+      <div class="save-badge edit-only">Yüklenen videolar tarayıcıya (IndexedDB) otomatik kaydedilir</div>
+    </div>
+  </aside>
+
+  <!-- ================= PİKAP PANELİ ================= -->
+  <aside class="panel" id="musicPanel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="2.5" />
+        </svg>
+        Pikap &amp; Ortam Sesleri
+      </div>
+      <button class="icon-btn" data-close-panel title="Kapat (ESC)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="panel-body">
+      <button class="btn-primary edit-only" id="musicUploadBtn">Şarkı Yükle (MP3 / WAV / OGG)</button>
+      <input type="file" id="musicFileInput" accept="audio/mpeg,audio/wav,audio/ogg,audio/*" multiple hidden />
+      <audio id="turntableAudio"></audio>
+
+      <div class="now-playing">
+        <div class="track-title" id="musicTrackTitle">Plak seçilmedi</div>
+        <div class="time-row">
+          <span id="musicCurrentTime">00:00</span>
+          <input type="range" id="musicSeek" min="0" max="1000" value="0" />
+          <span id="musicDuration">00:00</span>
+        </div>
+        <div class="transport-row">
+          <button class="icon-btn" id="musicShuffleBtn" title="Karışık Çal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+            </svg>
+          </button>
+          <div class="transport-main">
+            <button class="icon-btn" id="musicPrevBtn" title="Önceki Şarkı">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="icon-btn play-big" id="musicPlayBtn" title="Oynat / Duraklat">
+              <svg id="musicPlayIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button class="icon-btn" id="musicNextBtn" title="Sonraki Şarkı">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+          </div>
+          <button class="icon-btn" id="musicRepeatBtn" title="Tekrar Modu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>
+            </svg>
+          </button>
+        </div>
+        <div class="volume-row">
+          <span>Ses</span>
+          <input type="range" id="musicVolume" min="0" max="100" value="75" />
+          <span id="musicVolumeVal">75%</span>
+        </div>
+      </div>
+
+      <div class="section-label">Plak Listesi</div>
+      <ul class="playlist" id="musicPlaylist"></ul>
+
+      <div class="section-label">Ortam Sesleri (Web Audio)</div>
+      <div class="ambient-card">
+        <div class="ambient-row">
+          <button class="ambient-toggle" id="vinylCrackleBtn">Plak Cızırtısı</button>
+          <input type="range" id="vinylCrackleVol" min="0" max="100" value="45" />
+        </div>
+        <div class="ambient-row">
+          <button class="ambient-toggle" id="fireCrackleBtn">Şömine Çıtırtısı</button>
+          <input type="range" id="fireCrackleVol" min="0" max="100" value="55" />
+        </div>
+      </div>
+      <div class="save-badge edit-only">Şarkıların ve ses ayarların otomatik kaydedilir</div>
+    </div>
+  </aside>
+
+  <input type="file" id="ornamentFileInput" accept="image/*" multiple hidden />
+
+  <!-- ================= ODA GÖRSELİ MODALI ================= -->
+  <div class="modal-backdrop" id="roomModal">
+    <div class="modal-card">
+      <div class="panel-header">
+        <div class="panel-title">Oda Görselini Seç</div>
+        <button class="icon-btn" id="closeRoomModalBtn" title="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="dropzone" id="roomDropzone">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.5">
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <circle cx="8.5" cy="10" r="1.5" />
+          <path d="M21 16l-5-5-4 4-2-2-5 5" />
+        </svg>
+        <h3>Yılbaşı Oturma Odası Görseli</h3>
+        <p id="roomModalMsg">
+          Klasörde <strong>oda.jpg</strong> bulunamadı veya görseli değiştirmek istiyorsun.<br />
+          Fotoğrafını buraya sürükleyip bırak veya bilgisayarından seç. Görsel tarayıcıda (IndexedDB) kalıcı saklanır.
+        </p>
+        <div class="btn-row" style="width: 100%; margin-top: 6px;">
+          <button class="btn-primary" id="pickRoomBtn" type="button">Fotoğraf Seç</button>
+          <button class="btn-secondary" id="resetRoomBtn" type="button">Varsayılan oda.jpg</button>
+        </div>
+        <input type="file" id="roomFileInput" accept="image/*" hidden />
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ANI KARTI MODALI ================= -->
+  <div class="modal-backdrop" id="memoryModal">
+    <div class="modal-card memory-card">
+      <div class="panel-header">
+        <div class="panel-title">Anı Kartı</div>
+        <button class="icon-btn" id="closeMemoryBtn" title="Kapat (ESC)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="panel-body">
+        <div class="memory-photo-wrap">
+          <img id="memoryImg" src="" alt="Yılbaşı Anısı" />
+          <div class="memory-photo-caption" id="memoryPreviewCaption"></div>
+        </div>
+
+        <div class="form-group edit-only">
+          <label for="memoryNote">Yılbaşı Notu</label>
+          <textarea id="memoryNote" class="form-control" rows="2" placeholder="Bu anıya küçük bir yılbaşı notu bırak..."></textarea>
+        </div>
+        <div class="form-group edit-only">
+          <label for="memoryDate">Tarih</label>
+          <input type="text" id="memoryDate" class="form-control" placeholder="31.12.2026" />
+        </div>
+        <div class="form-group edit-only">
+          <label>Süs Boyutu</label>
+          <div class="size-selector" id="memorySizeGroup">
+            <button type="button" class="size-btn" data-size="small">Küçük</button>
+            <button type="button" class="size-btn" data-size="medium">Orta</button>
+            <button type="button" class="size-btn" data-size="large">Büyük</button>
+          </div>
+        </div>
+        <div class="btn-row edit-only" style="margin-top: 4px;">
+          <button class="btn-danger" id="deleteMemoryBtn" type="button">Süsü Kaldır</button>
+          <button class="btn-primary" id="saveMemoryBtn" type="button">Kaydet</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PAYLAŞIM / YAYINLAMA MODALI ================= -->
+  <div class="modal-backdrop" id="shareModal">
+    <div class="modal-card">
+      <div class="panel-header">
+        <div class="panel-title">Linkle Paylaşım Paketi</div>
+        <button class="icon-btn" id="closeShareBtn" title="Kapat (ESC)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="panel-body">
+        <div class="share-summary" id="shareSummary"></div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="shareGuestModeCheck" checked />
+          <span>
+            <strong style="color:var(--gold);">Misafir Modu (Önerilen)</strong><br />
+            Linki açan kişi her şeyi senin hazırladığın haliyle izler; düzenleme, silme ve hizalama butonları gizlenir. (Sonradan düzenlemek için linkin sonuna <code>?duzenle=1</code> eklemen yeterli.)
+          </span>
+        </label>
+
+        <div class="section-label">Yüklemeden Önce Klasör Yapın Böyle Olmalı</div>
+        <div class="folder-tree" id="shareFolderTree"></div>
+
+        <button class="btn-primary" id="downloadSceneBtn" type="button">sahne-verisi.js Dosyasını İndir</button>
+        <div class="save-badge">
+          Bu klasörü <strong>app.netlify.com/drop</strong> adresine sürükleyip bırakınca paylaşılabilir linkin anında hazır olur.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SİNEMA MODU ================= -->
+  <div id="cinemaModal">
+    <div class="cinema-stage">
+      <div id="cinemaVideoMount"></div>
+    </div>
+    <div class="cinema-bar">
+      <button class="icon-btn play-big" id="cinemaPlayBtn" title="Oynat / Duraklat">
+        <svg id="cinemaPlayIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <span id="cinemaCurrentTime" style="font-size:12px; color:var(--cream-muted);">00:00</span>
+      <input type="range" id="cinemaSeek" min="0" max="1000" value="0" />
+      <span id="cinemaDuration" style="font-size:12px; color:var(--cream-muted);">00:00</span>
+      <button class="btn-secondary" id="cinemaFsBtn" type="button">Tam Ekran</button>
+      <button class="btn-primary" id="cinemaCloseBtn" type="button">TV'ye Dön</button>
+    </div>
+  </div>
+
+  <div id="tooltip"></div>
+  <div id="toast"></div>
+
+  <!-- Paylaşım paketi varsa otomatik yüklenir (yoksa sessizce geçilir) -->
+  <script src="sahne-verisi.js"></script>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================
+         0. PAYLAŞIM / MİSAFİR MODU TESPİTİ
+      ========================================================= */
+      const urlParams = new URLSearchParams(window.location.search);
+      const forceEdit = urlParams.get("duzenle") === "1";
+      const SHARED_SCENE = window.YILBASI_SAHNE || null;
+      const IS_GUEST_MODE = Boolean(SHARED_SCENE && SHARED_SCENE.guestMode && !forceEdit);
+
+      if (IS_GUEST_MODE) {
+        document.body.classList.add("guest-mode");
+        document.getElementById("treeHotspot").dataset.tooltip =
+          "Yılbaşı Ağacı • Fotoğraflara tıklayıp anı notlarını okuyabilirsin";
+      }
+
+      /* =========================================================
+         1. INDEXEDDB (ODA + SÜSLER + VİDEOLAR + ŞARKILAR)
+      ========================================================= */
+      const DB_NAME = "YilbasiOturmaOdasiDB";
+      const DB_VERSION = 2;
+      const STORAGE_CALIB_KEY = "yilbasi_oda_kalibrasyon_v2_photo";
+      const STORAGE_PREFS_KEY = "yilbasi_oda_tercihler_v3";
+
+      let dbInstance = null;
+
+      function openDB() {
+        return new Promise((resolve) => {
+          if (dbInstance) return resolve(dbInstance);
+          try {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains("assets")) db.createObjectStore("assets", { keyPath: "id" });
+              if (!db.objectStoreNames.contains("ornaments")) db.createObjectStore("ornaments", { keyPath: "id" });
+              if (!db.objectStoreNames.contains("videos")) db.createObjectStore("videos", { keyPath: "id" });
+              if (!db.objectStoreNames.contains("music")) db.createObjectStore("music", { keyPath: "id" });
+            };
+            req.onsuccess = (e) => { dbInstance = e.target.result; resolve(dbInstance); };
+            req.onerror = () => resolve(null);
+          } catch {
+            resolve(null);
+          }
+        });
+      }
+
+      async function dbPut(storeName, value) {
+        if (IS_GUEST_MODE) return false;
+        const db = await openDB();
+        if (!db) return false;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, "readwrite");
+            tx.objectStore(storeName).put(value);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+            tx.onabort = () => resolve(false);
+          } catch {
+            resolve(false);
+          }
+        });
+      }
+
+      async function dbGet(storeName, key) {
+        const db = await openDB();
+        if (!db) return null;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, "readonly");
+            const req = tx.objectStore(storeName).get(key);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch {
+            resolve(null);
+          }
+        });
+      }
+
+      async function dbGetAll(storeName) {
+        const db = await openDB();
+        if (!db) return [];
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, "readonly");
+            const req = tx.objectStore(storeName).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => resolve([]);
+          } catch {
+            resolve([]);
+          }
+        });
+      }
+
+      async function dbDelete(storeName, key) {
+        if (IS_GUEST_MODE) return false;
+        const db = await openDB();
+        if (!db) return false;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, "readwrite");
+            tx.objectStore(storeName).delete(key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch {
+            resolve(false);
+          }
+        });
+      }
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return "00:00";
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      let toastTimer = null;
+      const toastEl = document.getElementById("toast");
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("visible"), 3200);
+      }
+
+      /* =========================================================
+         2. ODA GÖRSELİNE ÖLÇÜLMÜŞ KOORDİNATLAR
+      ========================================================= */
+      const DEFAULT_CALIB = {
+        tv: [
+          { x: 0.842, y: 0.146 },
+          { x: 1.000, y: 0.124 },
+          { x: 1.000, y: 0.506 },
+          { x: 0.837, y: 0.488 }
+        ],
+        window: [
+          { x: 0.096, y: 0.000 },
+          { x: 0.371, y: 0.000 },
+          { x: 0.371, y: 0.208 },
+          { x: 0.318, y: 0.200 },
+          { x: 0.288, y: 0.245 },
+          { x: 0.285, y: 0.355 },
+          { x: 0.268, y: 0.405 },
+          { x: 0.220, y: 0.455 },
+          { x: 0.205, y: 0.478 },
+          { x: 0.098, y: 0.478 }
+        ],
+        tree: [
+          { x: 0.525, y: 0.020 },
+          { x: 0.785, y: 0.020 },
+          { x: 0.785, y: 0.680 },
+          { x: 0.525, y: 0.680 }
+        ],
+        turntable: [
+          { x: 0.715, y: 0.742 },
+          { x: 0.920, y: 0.742 },
+          { x: 0.920, y: 0.870 },
+          { x: 0.715, y: 0.870 }
+        ]
+      };
+
+      function loadCalibration() {
+        if (SHARED_SCENE?.calib && !forceEdit) {
+          return structuredClone(SHARED_SCENE.calib);
+        }
+        try {
+          const raw = localStorage.getItem(STORAGE_CALIB_KEY);
+          if (!raw) return SHARED_SCENE?.calib ? structuredClone(SHARED_SCENE.calib) : structuredClone(DEFAULT_CALIB);
+          const parsed = JSON.parse(raw);
+          return {
+            tv: parsed.tv?.length === 4 ? parsed.tv : structuredClone(DEFAULT_CALIB.tv),
+            window: parsed.window?.length >= 4 ? parsed.window : structuredClone(DEFAULT_CALIB.window),
+            tree: parsed.tree?.length === 4 ? parsed.tree : structuredClone(DEFAULT_CALIB.tree),
+            turntable: parsed.turntable?.length === 4 ? parsed.turntable : structuredClone(DEFAULT_CALIB.turntable)
+          };
+        } catch {
+          return structuredClone(DEFAULT_CALIB);
+        }
+      }
+
+      function saveCalibration() {
+        if (IS_GUEST_MODE) return;
+        try { localStorage.setItem(STORAGE_CALIB_KEY, JSON.stringify(calib)); } catch {}
+      }
+
+      let calib = loadCalibration();
+
+      /* =========================================================
+         3. CSS MATRIX3D HOMOGRAFİ
+      ========================================================= */
+      function solveLinearSystem(A, b) {
+        const n = b.length;
+        const M = A.map((row, i) => [...row, b[i]]);
+        for (let col = 0; col < n; col++) {
+          let pivot = col;
+          for (let r = col + 1; r < n; r++) {
+            if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+          }
+          [M[col], M[pivot]] = [M[pivot], M[col]];
+          const div = M[col][col];
+          if (Math.abs(div) < 1e-10) return null;
+          for (let j = col; j <= n; j++) M[col][j] /= div;
+          for (let r = 0; r < n; r++) {
+            if (r === col) continue;
+            const factor = M[r][col];
+            for (let j = col; j <= n; j++) M[r][j] -= factor * M[col][j];
+          }
+        }
+        return M.map((row) => row[n]);
+      }
+
+      function computeMatrix3d(srcW, srcH, dstPts) {
+        const src = [[0, 0], [srcW, 0], [srcW, srcH], [0, srcH]];
+        const A = [];
+        const b = [];
+        for (let i = 0; i < 4; i++) {
+          const [x, y] = src[i];
+          const [u, v] = dstPts[i];
+          A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]);
+          b.push(u);
+          A.push([0, 0, 0, x, y, 1, -v * x, -v * y]);
+          b.push(v);
+        }
+        const h = solveLinearSystem(A, b);
+        if (!h || h.some((v) => !Number.isFinite(v))) return "none";
+        const f = (n) => Number(n).toFixed(10);
+        const [h0, h1, h2, h3, h4, h5, h6, h7] = h;
+        return `matrix3d(${f(h0)}, ${f(h3)}, 0, ${f(h6)}, ${f(h1)}, ${f(h4)}, 0, ${f(h7)}, 0, 0, 1, 0, ${f(h2)}, ${f(h5)}, 0, 1)`;
+      }
+
+      const stageEl = document.getElementById("stage");
+      const tvPlaneEl = document.getElementById("tvPlane");
+      const snowCanvas = document.getElementById("snowCanvas");
+      const windowHotspot = document.getElementById("windowHotspot");
+      const treeHotspot = document.getElementById("treeHotspot");
+      const turntableHotspot = document.getElementById("turntableHotspot");
+
+      function pointsToBounds(pts) {
+        const xs = pts.map((p) => p.x);
+        const ys = pts.map((p) => p.y);
+        const minX = Math.min(...xs), maxX = Math.max(...xs);
+        const minY = Math.min(...ys), maxY = Math.max(...ys);
+        return { left: minX * 100, top: minY * 100, width: (maxX - minX) * 100, height: (maxY - minY) * 100 };
+      }
+
+      function applyLayoutFromCalibration() {
+        const rect = stageEl.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        const dstTV = calib.tv.map((p) => [p.x * rect.width, p.y * rect.height]);
+        tvPlaneEl.style.transform = computeMatrix3d(640, 360, dstTV);
+
+        const polyCss = `polygon(${calib.window.map((p) => `${(p.x * 100).toFixed(2)}% ${(p.y * 100).toFixed(2)}%`).join(", ")})`;
+        snowCanvas.style.clipPath = polyCss;
+        windowHotspot.style.clipPath = polyCss;
+
+        const tb = pointsToBounds(calib.tree);
+        treeHotspot.style.left = `${tb.left}%`;
+        treeHotspot.style.top = `${tb.top}%`;
+        treeHotspot.style.width = `${tb.width}%`;
+        treeHotspot.style.height = `${tb.height}%`;
+
+        const pb = pointsToBounds(calib.turntable);
+        turntableHotspot.style.left = `${pb.left}%`;
+        turntableHotspot.style.top = `${pb.top}%`;
+        turntableHotspot.style.width = `${pb.width}%`;
+        turntableHotspot.style.height = `${pb.height}%`;
+
+        resizeSnowCanvas();
+      }
+
+      /* =========================================================
+         4. ODA GÖRSELİ (PAYLAŞIM -> INDEXEDDB -> oda.jpg)
+      ========================================================= */
+      const roomBg = document.getElementById("roomBg");
+      const roomModal = document.getElementById("roomModal");
+      const roomDropzone = document.getElementById("roomDropzone");
+      const roomFileInput = document.getElementById("roomFileInput");
+      const roomModalMsg = document.getElementById("roomModalMsg");
+      let currentRoomObjectUrl = null;
+      const FALLBACK_FILENAMES = ["oda.jpg", "image_769a04.jpg"];
+      let fallbackStep = 0;
+
+      async function initRoomBackground() {
+        if (SHARED_SCENE?.roomSrc && !forceEdit) {
+          roomBg.classList.remove("hidden");
+          roomBg.src = SHARED_SCENE.roomSrc;
+          return;
+        }
+        const saved = await dbGet("assets", "roomImage");
+        if (saved && saved.blob) {
+          if (currentRoomObjectUrl) URL.revokeObjectURL(currentRoomObjectUrl);
+          currentRoomObjectUrl = URL.createObjectURL(saved.blob);
+          roomBg.classList.remove("hidden");
+          roomBg.src = currentRoomObjectUrl;
+          return;
+        }
+        fallbackStep = 0;
+        roomBg.src = SHARED_SCENE?.roomSrc || FALLBACK_FILENAMES[0];
+      }
+
+      roomBg.addEventListener("error", () => {
+        if (!currentRoomObjectUrl && fallbackStep + 1 < FALLBACK_FILENAMES.length) {
+          fallbackStep++;
+          roomBg.src = FALLBACK_FILENAMES[fallbackStep];
+          return;
+        }
+        roomBg.classList.add("hidden");
+        if (!IS_GUEST_MODE) {
+          roomModalMsg.innerHTML =
+            'Klasörde <strong>oda.jpg</strong> bulunamadı. Fotoğrafını buraya sürükleyip bırak veya bilgisayarından seç; görsel tarayıcıda kalıcı olarak saklanır.';
+          roomModal.classList.add("open");
+        }
+      });
+
+      roomBg.addEventListener("load", () => roomBg.classList.remove("hidden"));
+
+      async function applyCustomRoomFile(file) {
+        if (!file || !file.type.startsWith("image/")) {
+          showToast("Lütfen geçerli bir görsel dosyası seç.");
+          return;
+        }
+        const ok = await dbPut("assets", { id: "roomImage", blob: file, name: file.name });
+        if (currentRoomObjectUrl) URL.revokeObjectURL(currentRoomObjectUrl);
+        currentRoomObjectUrl = URL.createObjectURL(file);
+        roomBg.src = currentRoomObjectUrl;
+        roomBg.classList.remove("hidden");
+        roomModal.classList.remove("open");
+        showToast(ok ? "Oda görseli kalıcı olarak kaydedildi." : "Oda görseli açıldı.");
+      }
+
+      document.getElementById("roomPhotoBtn").addEventListener("click", () => {
+        roomModalMsg.innerHTML = "Yeni bir oda fotoğrafı sürükleyip bırakabilir veya seçebilirsin. Görsel IndexedDB ile kalıcı saklanır.";
+        roomModal.classList.add("open");
+      });
+      document.getElementById("closeRoomModalBtn").addEventListener("click", () => roomModal.classList.remove("open"));
+      document.getElementById("pickRoomBtn").addEventListener("click", (e) => { e.stopPropagation(); roomFileInput.click(); });
+      roomDropzone.addEventListener("click", () => roomFileInput.click());
+      roomFileInput.addEventListener("change", (e) => {
+        if (e.target.files?.[0]) applyCustomRoomFile(e.target.files[0]);
+        roomFileInput.value = "";
+      });
+      roomDropzone.addEventListener("dragover", (e) => { e.preventDefault(); roomDropzone.classList.add("dragover"); });
+      roomDropzone.addEventListener("dragleave", () => roomDropzone.classList.remove("dragover"));
+      roomDropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        roomDropzone.classList.remove("dragover");
+        if (e.dataTransfer.files?.[0]) applyCustomRoomFile(e.dataTransfer.files[0]);
+      });
+      document.getElementById("resetRoomBtn").addEventListener("click", async (e) => {
+        e.stopPropagation();
+        await dbDelete("assets", "roomImage");
+        if (currentRoomObjectUrl) { URL.revokeObjectURL(currentRoomObjectUrl); currentRoomObjectUrl = null; }
+        roomModal.classList.remove("open");
+        fallbackStep = 0;
+        roomBg.src = `oda.jpg?t=${Date.now()}`;
+        showToast("Klasördeki oda.jpg yükleniyor...");
+      });
+
+      /* =========================================================
+         5. PENCEREDEN YAĞAN KAR (CANVAS)
+      ========================================================= */
+      const snowCtx = snowCanvas.getContext("2d");
+      const SNOW_MODES = [
+        { name: "Kapalı", label: "Kar: Kapalı", count: 0, speed: 0, wind: 0 },
+        { name: "Hafif Kar", label: "Kar: Hafif", count: 70, speed: 0.6, wind: 0.25 },
+        { name: "Orta Kar", label: "Kar: Orta", count: 165, speed: 1.12, wind: 0.65 },
+        { name: "Tipi", label: "Kar: Tipi", count: 340, speed: 2.35, wind: 2.4 }
+      ];
+
+      let snowModeIndex = 2;
+      let snowflakes = [];
+      let snowW = 1280, snowH = 720;
+
+      function resizeSnowCanvas() {
+        const rect = stageEl.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        snowW = Math.max(1, Math.floor(rect.width));
+        snowH = Math.max(1, Math.floor(rect.height));
+        snowCanvas.width = Math.floor(snowW * dpr);
+        snowCanvas.height = Math.floor(snowH * dpr);
+        snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function createFlake(randomY = true) {
+        const wb = pointsToBounds(calib.window);
+        const minX = (wb.left / 100) * snowW;
+        const maxX = ((wb.left + wb.width) / 100) * snowW;
+        const minY = (wb.top / 100) * snowH;
+        const maxY = ((wb.top + wb.height) / 100) * snowH;
+        const layer = Math.random();
+        return {
+          x: minX - 40 + Math.random() * (maxX - minX + 80),
+          y: randomY ? minY + Math.random() * (maxY - minY) : minY - Math.random() * 25,
+          r: 0.85 + layer * 2.3,
+          vy: 0.45 + layer * 1.35,
+          vx: (Math.random() - 0.5) * 0.4,
+          alpha: 0.24 + layer * 0.6,
+          phase: Math.random() * Math.PI * 2,
+          sway: 0.25 + layer * 0.75,
+          layer
+        };
+      }
+
+      function syncSnowflakes() {
+        const target = SNOW_MODES[snowModeIndex].count;
+        while (snowflakes.length < target) snowflakes.push(createFlake(true));
+        if (snowflakes.length > target) snowflakes.length = target;
+        document.getElementById("snowBtnLabel").textContent = SNOW_MODES[snowModeIndex].label;
+        document.getElementById("snowBtn").classList.toggle("active", snowModeIndex > 0);
+      }
+
+      function cycleSnowMode() {
+        snowModeIndex = (snowModeIndex + 1) % SNOW_MODES.length;
+        syncSnowflakes();
+        savePrefs();
+        showToast(`Kar Modu: ${SNOW_MODES[snowModeIndex].name}`);
+      }
+
+      document.getElementById("snowBtn").addEventListener("click", cycleSnowMode);
+      windowHotspot.addEventListener("click", cycleSnowMode);
+
+      let lastSnowTs = performance.now();
+      function animateSnow(now) {
+        const dt = Math.min((now - lastSnowTs) / 16.67, 2.5);
+        lastSnowTs = now;
+        snowCtx.clearRect(0, 0, snowW, snowH);
+
+        const mode = SNOW_MODES[snowModeIndex];
+        if (mode.count > 0) {
+          const wb = pointsToBounds(calib.window);
+          const minX = (wb.left / 100) * snowW - 35;
+          const maxX = ((wb.left + wb.width) / 100) * snowW + 35;
+          const minY = (wb.top / 100) * snowH - 15;
+          const maxY = ((wb.top + wb.height) / 100) * snowH + 15;
+
+          for (let i = 0; i < snowflakes.length; i++) {
+            const f = snowflakes[i];
+            f.phase += 0.025 * dt;
+            const windFactor = mode.wind * (0.45 + f.layer * 0.9);
+            f.x += (windFactor + Math.sin(f.phase) * f.sway + f.vx) * dt;
+            f.y += f.vy * mode.speed * dt;
+
+            if (f.y > maxY) { f.y = minY; f.x = minX + Math.random() * (maxX - minX); }
+            if (f.x > maxX) f.x = minX;
+            if (f.x < minX) f.x = maxX;
+
+            snowCtx.beginPath();
+            if (snowModeIndex === 3 && f.layer > 0.55) {
+              snowCtx.strokeStyle = `rgba(240, 245, 255, ${f.alpha * 0.78})`;
+              snowCtx.lineWidth = f.r * 0.75;
+              snowCtx.moveTo(f.x, f.y);
+              snowCtx.lineTo(f.x - windFactor * 2.4, f.y - f.vy * mode.speed * 1.6);
+              snowCtx.stroke();
+            } else {
+              snowCtx.fillStyle = `rgba(242, 246, 255, ${f.alpha})`;
+              snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+              snowCtx.fill();
+            }
+          }
+        }
+        requestAnimationFrame(animateSnow);
+      }
+
+      /* =========================================================
+         6. PANEL YÖNETİMİ
+      ========================================================= */
+      let activeMedia = "music";
+      const tvPanel = document.getElementById("tvPanel");
+      const musicPanel = document.getElementById("musicPanel");
+
+      function closeAllPanels() {
+        tvPanel.classList.remove("open");
+        musicPanel.classList.remove("open");
+        document.getElementById("tvBtn").classList.remove("active");
+        document.getElementById("musicBtn").classList.remove("active");
+      }
+
+      function togglePanel(which) {
+        const panel = which === "tv" ? tvPanel : musicPanel;
+        const btn = document.getElementById(which === "tv" ? "tvBtn" : "musicBtn");
+        const isOpen = panel.classList.contains("open");
+        closeAllPanels();
+        if (!isOpen) {
+          panel.classList.add("open");
+          btn.classList.add("active");
+          activeMedia = which;
+        }
+      }
+
+      document.querySelectorAll("[data-close-panel]").forEach((b) => b.addEventListener("click", closeAllPanels));
+      document.getElementById("tvBtn").addEventListener("click", () => togglePanel("tv"));
+      document.getElementById("musicBtn").addEventListener("click", () => togglePanel("music"));
+
+      /* =========================================================
+         7. TELEVİZYON VİDEO OYNATICI (PAYLAŞIM + INDEXEDDB + SİNEMA)
+      ========================================================= */
+      const tvVideo = document.getElementById("tvVideo");
+      const tvVideoStaging = document.getElementById("tvVideoStaging");
+      const tvCanvas = document.getElementById("tvCanvas");
+      const tvCtx = tvCanvas.getContext("2d");
+      const tvBadgeTitle = document.getElementById("tvBadgeTitle");
+      const tvBadgeSub = document.getElementById("tvBadgeSub");
+      const tvFileInput = document.getElementById("tvFileInput");
+      const tvPlaylistEl = document.getElementById("tvPlaylist");
+      const tvTrackTitle = document.getElementById("tvTrackTitle");
+      const tvSeek = document.getElementById("tvSeek");
+      const tvCurrentTime = document.getElementById("tvCurrentTime");
+      const tvDuration = document.getElementById("tvDuration");
+      const tvPlayIcon = document.getElementById("tvPlayIcon");
+      const tvVolume = document.getElementById("tvVolume");
+      const tvVolumeVal = document.getElementById("tvVolumeVal");
+      const tvMuteBtn = document.getElementById("tvMuteBtn");
+
+      const cinemaModal = document.getElementById("cinemaModal");
+      const cinemaVideoMount = document.getElementById("cinemaVideoMount");
+      const cinemaPlayIcon = document.getElementById("cinemaPlayIcon");
+      const cinemaSeek = document.getElementById("cinemaSeek");
+      const cinemaCurrentTime = document.getElementById("cinemaCurrentTime");
+      const cinemaDuration = document.getElementById("cinemaDuration");
+
+      let tvTracks = [];
+      let tvIndex = -1;
+      let savedTvIndex = 0;
+      let isCinemaOpen = false;
+      let tvSeeking = false;
+
+      const PLAY_SVG = '<path d="M8 5v14l11-7z"/>';
+      const PAUSE_SVG = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+
+      tvVideo.volume = 0.8;
+
+      function drawCurrentVideoFrame() {
+        if (tvIndex === -1 || isCinemaOpen) return;
+        if (tvVideo.readyState < 2 || !tvVideo.videoWidth || !tvVideo.videoHeight) return;
+        const vw = tvVideo.videoWidth;
+        const vh = tvVideo.videoHeight;
+        const cw = tvCanvas.width;
+        const ch = tvCanvas.height;
+        const videoRatio = vw / vh;
+        const canvasRatio = cw / ch;
+
+        let sx = 0, sy = 0, sw = vw, sh = vh;
+        if (videoRatio > canvasRatio) {
+          sw = vh * canvasRatio;
+          sx = (vw - sw) / 2;
+        } else {
+          sh = vw / canvasRatio;
+          sy = (vh - sh) / 2;
+        }
+        tvCtx.drawImage(tvVideo, sx, sy, sw, sh, 0, 0, cw, ch);
+      }
+
+      function startTvFramePump() {
+        if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) {
+          const onFrame = () => {
+            drawCurrentVideoFrame();
+            tvVideo.requestVideoFrameCallback(onFrame);
+          };
+          tvVideo.requestVideoFrameCallback(onFrame);
+        }
+        const rafLoop = () => {
+          drawCurrentVideoFrame();
+          requestAnimationFrame(rafLoop);
+        };
+        requestAnimationFrame(rafLoop);
+      }
+
+      function updateTvPlayIcons() {
+        const icon = tvVideo.paused ? PLAY_SVG : PAUSE_SVG;
+        tvPlayIcon.innerHTML = icon;
+        cinemaPlayIcon.innerHTML = icon;
+        tvMuteBtn.textContent = tvVideo.muted || tvVideo.volume === 0 ? "🔇" : "🔊";
+      }
+
+      async function safePlayTv() {
+        try {
+          await tvVideo.play();
+          updateTvPlayIcons();
+        } catch (err) {
+          if (err && err.name === "NotAllowedError") {
+            tvVideo.muted = true;
+            try {
+              await tvVideo.play();
+              updateTvPlayIcons();
+              showToast("Tarayıcı sesi engelledi; video sessiz açıldı. Hoparlör simgesinden sesi açabilirsin.");
+            } catch {
+              showToast("Videoyu başlatmak için Oynat butonuna tıkla.");
+            }
+          } else {
+            showToast("Video oynatılamadı. Dosyanın medya klasöründe ve H.264 MP4/WebM olduğundan emin ol.");
+          }
+        }
+      }
+
+      function renderTvPlaylist() {
+        tvPlaylistEl.innerHTML = "";
+        if (!tvTracks.length) {
+          tvPlaylistEl.innerHTML = IS_GUEST_MODE
+            ? '<li class="empty-hint">Bu odada henüz video listesi eklenmemiş.</li>'
+            : '<li class="empty-hint">Henüz video eklenmedi. MP4 (H.264) veya WebM dosyası yükle.</li>';
+          return;
+        }
+        tvTracks.forEach((tr, idx) => {
+          const li = document.createElement("li");
+          li.className = `playlist-item${idx === tvIndex ? " active" : ""}`;
+          li.innerHTML = `<span class="playlist-name">${idx + 1}. ${escapeHtml(tr.name)}</span>`;
+          if (!IS_GUEST_MODE) {
+            const delBtn = document.createElement("button");
+            delBtn.className = "playlist-del edit-only";
+            delBtn.title = "Listeden ve kayıttan sil";
+            delBtn.textContent = "×";
+            delBtn.addEventListener("click", async (e) => {
+              e.stopPropagation();
+              if (!tr.isStatic) URL.revokeObjectURL(tr.url);
+              await dbDelete("videos", tr.id);
+              tvTracks.splice(idx, 1);
+              if (idx === tvIndex) {
+                if (tvTracks.length) {
+                  loadTvTrack(Math.min(idx, tvTracks.length - 1), !tvVideo.paused);
+                } else {
+                  tvIndex = -1;
+                  tvVideo.pause();
+                  tvVideo.removeAttribute("src");
+                  tvVideo.load();
+                  tvCtx.clearRect(0, 0, tvCanvas.width, tvCanvas.height);
+                  tvPlaneEl.classList.remove("has-video", "tv-error");
+                  tvBadgeTitle.textContent = "Yılbaşı Sineması";
+                  tvBadgeSub.textContent = "Videoları görmek veya oynatmak için tıkla";
+                  tvTrackTitle.textContent = "Henüz video seçilmedi";
+                  updateTvPlayIcons();
+                }
+              } else if (idx < tvIndex) {
+                tvIndex--;
+              }
+              savePrefs();
+              renderTvPlaylist();
+              showToast("Video listeden silindi.");
+            });
+            li.appendChild(delBtn);
+          }
+          li.addEventListener("click", () => loadTvTrack(idx, true));
+          tvPlaylistEl.appendChild(li);
+        });
+      }
+
+      function loadTvTrack(idx, autoPlay = true) {
+        if (idx < 0 || idx >= tvTracks.length) return;
+        tvIndex = idx;
+        const tr = tvTracks[idx];
+        tvPlaneEl.classList.remove("tv-error");
+        tvPlaneEl.classList.add("has-video");
+        tvTrackTitle.textContent = tr.name;
+        activeMedia = "tv";
+        tvVideo.src = tr.url;
+        tvVideo.load();
+        renderTvPlaylist();
+        savePrefs();
+        if (autoPlay) safePlayTv();
+        else updateTvPlayIcons();
+      }
+
+      async function addVideoFiles(fileList) {
+        if (IS_GUEST_MODE) return;
+        const files = Array.from(fileList || []).filter((f) => f.type.startsWith("video/") || /\.(mp4|webm|ogg|mov|m4v)$/i.test(f.name));
+        if (!files.length) {
+          showToast("Geçerli bir video dosyası seçilmedi (MP4 / WebM).");
+          return;
+        }
+        const wasEmpty = tvTracks.length === 0;
+        let savedCount = 0;
+        let failCount = 0;
+        const baseOrder = Date.now();
+
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const id = `vid_${baseOrder}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+          const name = f.name.replace(/\.[^.]+$/, "");
+          const fileName = f.name;
+          const order = baseOrder + i;
+          const ok = await dbPut("videos", { id, name, fileName, blob: f, order });
+          if (ok) savedCount++; else failCount++;
+          tvTracks.push({ id, name, fileName, url: URL.createObjectURL(f), order, isStatic: false });
+        }
+
+        renderTvPlaylist();
+        if (wasEmpty) loadTvTrack(0, true);
+        if (failCount > 0) {
+          showToast(`${files.length} video eklendi, ancak ${failCount} dosya tarayıcı depolama sınırından dolayı kaydedilemedi.`);
+        } else {
+          showToast(`${savedCount} video eklendi ve kalıcı kaydedildi.`);
+        }
+      }
+
+      async function loadSavedVideos() {
+        if (SHARED_SCENE?.videos?.length && !forceEdit) {
+          tvTracks = SHARED_SCENE.videos.map((v, i) => ({
+            id: v.id || `shared_vid_${i}`,
+            name: v.name,
+            fileName: v.fileName || "",
+            url: v.src,
+            order: i,
+            isStatic: true
+          }));
+          renderTvPlaylist();
+          if (tvTracks.length) loadTvTrack(clamp(savedTvIndex, 0, tvTracks.length - 1), false);
+          return;
+        }
+
+        const rows = await dbGetAll("videos");
+        if (rows.length) {
+          rows.sort((a, b) => (a.order || 0) - (b.order || 0));
+          tvTracks = rows
+            .filter((r) => r && r.blob)
+            .map((r) => ({
+              id: r.id,
+              name: r.name,
+              fileName: r.fileName || r.blob?.name || `${r.name}.mp4`,
+              url: URL.createObjectURL(r.blob),
+              order: r.order || 0,
+              isStatic: false
+            }));
+        } else if (SHARED_SCENE?.videos?.length) {
+          tvTracks = SHARED_SCENE.videos.map((v, i) => ({
+            id: v.id || `shared_vid_${i}`,
+            name: v.name,
+            fileName: v.fileName || "",
+            url: v.src,
+            order: i,
+            isStatic: true
+          }));
+        }
+        renderTvPlaylist();
+        if (tvTracks.length) loadTvTrack(clamp(savedTvIndex, 0, tvTracks.length - 1), false);
+      }
+
+      function toggleTvPlay() {
+        if (tvIndex === -1) {
+          if (tvTracks.length) loadTvTrack(0, true);
+          else if (!IS_GUEST_MODE) tvFileInput.click();
+          return;
+        }
+        activeMedia = "tv";
+        if (tvVideo.paused) safePlayTv();
+        else tvVideo.pause();
+      }
+
+      document.getElementById("tvUploadBtn").addEventListener("click", () => tvFileInput.click());
+      tvFileInput.addEventListener("change", (e) => {
+        addVideoFiles(e.target.files);
+        tvFileInput.value = "";
+      });
+
+      tvPlaneEl.addEventListener("dragover", (e) => {
+        if (IS_GUEST_MODE) return;
+        e.preventDefault();
+        tvPlaneEl.classList.add("dragover");
+      });
+      tvPlaneEl.addEventListener("dragleave", () => tvPlaneEl.classList.remove("dragover"));
+      tvPlaneEl.addEventListener("drop", (e) => {
+        if (IS_GUEST_MODE) return;
+        e.preventDefault();
+        tvPlaneEl.classList.remove("dragover");
+        addVideoFiles(e.dataTransfer.files);
+      });
+
+      tvPlaneEl.addEventListener("click", () => {
+        if (isCalibrating) return;
+        togglePanel("tv");
+      });
+
+      document.getElementById("tvPlayBtn").addEventListener("click", toggleTvPlay);
+      document.getElementById("cinemaPlayBtn").addEventListener("click", toggleTvPlay);
+      document.getElementById("tvPrevBtn").addEventListener("click", () => {
+        if (!tvTracks.length) return;
+        loadTvTrack((tvIndex - 1 + tvTracks.length) % tvTracks.length, true);
+      });
+      document.getElementById("tvNextBtn").addEventListener("click", () => {
+        if (!tvTracks.length) return;
+        loadTvTrack((tvIndex + 1) % tvTracks.length, true);
+      });
+
+      tvMuteBtn.addEventListener("click", () => {
+        tvVideo.muted = !tvVideo.muted;
+        updateTvPlayIcons();
+      });
+
+      tvVideo.addEventListener("play", () => { activeMedia = "tv"; updateTvPlayIcons(); drawCurrentVideoFrame(); });
+      tvVideo.addEventListener("pause", updateTvPlayIcons);
+      tvVideo.addEventListener("loadeddata", drawCurrentVideoFrame);
+      tvVideo.addEventListener("seeked", drawCurrentVideoFrame);
+      tvVideo.addEventListener("ended", () => {
+        if (tvTracks.length > 1) loadTvTrack((tvIndex + 1) % tvTracks.length, true);
+        else updateTvPlayIcons();
+      });
+
+      tvVideo.addEventListener("error", () => {
+        if (tvIndex === -1) return;
+        tvPlaneEl.classList.remove("has-video");
+        tvPlaneEl.classList.add("tv-error");
+        tvBadgeTitle.textContent = "Video Açılamadı";
+        tvBadgeSub.textContent = "Video dosyası bulunamadı veya kodeği desteklenmiyor (H.264 MP4 / WebM kullan).";
+        showToast("Video yüklenemedi. Dosyanın medya klasöründe ve MP4/WebM olduğundan emin ol.");
+        updateTvPlayIcons();
+      });
+
+      tvVideo.addEventListener("loadedmetadata", () => {
+        const dur = formatTime(tvVideo.duration);
+        tvDuration.textContent = dur;
+        cinemaDuration.textContent = dur;
+      });
+
+      tvVideo.addEventListener("timeupdate", () => {
+        if (tvSeeking || !tvVideo.duration) return;
+        const ratio = Math.round((tvVideo.currentTime / tvVideo.duration) * 1000);
+        tvSeek.value = ratio;
+        cinemaSeek.value = ratio;
+        const cur = formatTime(tvVideo.currentTime);
+        const dur = formatTime(tvVideo.duration);
+        tvCurrentTime.textContent = cur;
+        tvDuration.textContent = dur;
+        cinemaCurrentTime.textContent = cur;
+        cinemaDuration.textContent = dur;
+      });
+
+      function bindSeek(el) {
+        el.addEventListener("pointerdown", () => { tvSeeking = true; });
+        el.addEventListener("input", () => {
+          if (tvVideo.duration) tvVideo.currentTime = (Number(el.value) / 1000) * tvVideo.duration;
+        });
+        el.addEventListener("change", () => { tvSeeking = false; });
+        el.addEventListener("pointerup", () => { tvSeeking = false; });
+      }
+      bindSeek(tvSeek);
+      bindSeek(cinemaSeek);
+
+      tvVolume.addEventListener("input", () => {
+        const v = Number(tvVolume.value);
+        tvVideo.volume = v / 100;
+        if (v > 0 && tvVideo.muted) tvVideo.muted = false;
+        tvVolumeVal.textContent = `${v}%`;
+        updateTvPlayIcons();
+        savePrefs();
+      });
+
+      function openCinemaMode() {
+        if (tvIndex === -1) {
+          showToast("Sinema modu için önce bir video seç.");
+          return;
+        }
+        const wasPlaying = !tvVideo.paused;
+        const t = tvVideo.currentTime;
+        closeAllPanels();
+        cinemaVideoMount.appendChild(tvVideo);
+        tvVideo.style.objectFit = "contain";
+        cinemaModal.classList.add("open");
+        isCinemaOpen = true;
+        if (Math.abs(tvVideo.currentTime - t) > 0.15) tvVideo.currentTime = t;
+        if (wasPlaying) safePlayTv();
+        updateTvPlayIcons();
+      }
+
+      function closeCinemaMode() {
+        if (!isCinemaOpen) return;
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        const wasPlaying = !tvVideo.paused;
+        const t = tvVideo.currentTime;
+        tvVideoStaging.appendChild(tvVideo);
+        cinemaModal.classList.remove("open");
+        isCinemaOpen = false;
+        if (Math.abs(tvVideo.currentTime - t) > 0.15) tvVideo.currentTime = t;
+        if (wasPlaying) safePlayTv();
+        drawCurrentVideoFrame();
+        updateTvPlayIcons();
+      }
+
+      document.getElementById("cinemaModeBtn").addEventListener("click", openCinemaMode);
+      document.getElementById("cinemaCloseBtn").addEventListener("click", closeCinemaMode);
+      document.getElementById("cinemaFsBtn").addEventListener("click", () => {
+        if (!document.fullscreenElement) cinemaVideoMount.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      });
+
+      /* =========================================================
+         8. PİKAP / PLAK ÇALAR (PAYLAŞIM + INDEXEDDB + NOTA)
+      ========================================================= */
+      const audioEl = document.getElementById("turntableAudio");
+      const musicFileInput = document.getElementById("musicFileInput");
+      const musicPlaylistEl = document.getElementById("musicPlaylist");
+      const musicTrackTitle = document.getElementById("musicTrackTitle");
+      const musicSeek = document.getElementById("musicSeek");
+      const musicCurrentTime = document.getElementById("musicCurrentTime");
+      const musicDuration = document.getElementById("musicDuration");
+      const musicPlayIcon = document.getElementById("musicPlayIcon");
+      const musicVolume = document.getElementById("musicVolume");
+      const musicVolumeVal = document.getElementById("musicVolumeVal");
+      const musicShuffleBtn = document.getElementById("musicShuffleBtn");
+      const musicRepeatBtn = document.getElementById("musicRepeatBtn");
+      const vinylFx = document.getElementById("vinylFx");
+      const notesLayer = document.getElementById("notesLayer");
+
+      let musicTracks = [];
+      let musicIndex = -1;
+      let savedMusicIndex = 0;
+      let isShuffle = false;
+      let repeatMode = "all";
+      let musicSeeking = false;
+      let noteTimer = null;
+
+      audioEl.volume = 0.75;
+      musicRepeatBtn.classList.add("active");
+
+      function startNoteAnimation() {
+        vinylFx.classList.add("playing");
+        if (noteTimer) return;
+        const symbols = ["♪", "♫", "♩", "♬"];
+        noteTimer = setInterval(() => {
+          if (audioEl.paused) return;
+          const note = document.createElement("span");
+          note.className = "music-note";
+          note.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+          note.style.left = `${20 + Math.random() * 52}%`;
+          note.style.setProperty("--drift", `${(Math.random() - 0.5) * 54}px`);
+          note.style.fontSize = `${14 + Math.random() * 10}px`;
+          notesLayer.appendChild(note);
+          setTimeout(() => note.remove(), 3300);
+        }, 760);
+      }
+
+      function stopNoteAnimation() {
+        vinylFx.classList.remove("playing");
+        clearInterval(noteTimer);
+        noteTimer = null;
+      }
+
+      function updateMusicPlayIcon() {
+        musicPlayIcon.innerHTML = audioEl.paused ? PLAY_SVG : PAUSE_SVG;
+        if (!audioEl.paused) startNoteAnimation();
+        else stopNoteAnimation();
+      }
+
+      function renderMusicPlaylist() {
+        musicPlaylistEl.innerHTML = "";
+        if (!musicTracks.length) {
+          musicPlaylistEl.innerHTML = IS_GUEST_MODE
+            ? '<li class="empty-hint">Bu odada henüz şarkı eklenmemiş.</li>'
+            : '<li class="empty-hint">Henüz şarkı eklenmedi. MP3, WAV veya OGG yükle.</li>';
+          return;
+        }
+        musicTracks.forEach((tr, idx) => {
+          const li = document.createElement("li");
+          li.className = `playlist-item${idx === musicIndex ? " active" : ""}`;
+          li.innerHTML = `<span class="playlist-name">${idx + 1}. ${escapeHtml(tr.name)}</span>`;
+          if (!IS_GUEST_MODE) {
+            const delBtn = document.createElement("button");
+            delBtn.className = "playlist-del edit-only";
+            delBtn.title = "Listeden ve kayıttan sil";
+            delBtn.textContent = "×";
+            delBtn.addEventListener("click", async (e) => {
+              e.stopPropagation();
+              if (!tr.isStatic) URL.revokeObjectURL(tr.url);
+              await dbDelete("music", tr.id);
+              musicTracks.splice(idx, 1);
+              if (idx === musicIndex) {
+                if (musicTracks.length) loadMusicTrack(Math.min(idx, musicTracks.length - 1), !audioEl.paused);
+                else {
+                  musicIndex = -1;
+                  audioEl.pause();
+                  audioEl.removeAttribute("src");
+                  audioEl.load();
+                  musicTrackTitle.textContent = "Plak seçilmedi";
+                  updateMusicPlayIcon();
+                }
+              } else if (idx < musicIndex) musicIndex--;
+              savePrefs();
+              renderMusicPlaylist();
+              showToast("Şarkı listeden silindi.");
+            });
+            li.appendChild(delBtn);
+          }
+          li.addEventListener("click", () => loadMusicTrack(idx, true));
+          musicPlaylistEl.appendChild(li);
+        });
+      }
+
+      function loadMusicTrack(idx, autoPlay = true) {
+        if (idx < 0 || idx >= musicTracks.length) return;
+        musicIndex = idx;
+        const tr = musicTracks[idx];
+        audioEl.src = tr.url;
+        musicTrackTitle.textContent = tr.name;
+        activeMedia = "music";
+        renderMusicPlaylist();
+        savePrefs();
+        if (autoPlay) audioEl.play().catch(() => {});
+        updateMusicPlayIcon();
+      }
+
+      async function loadSavedMusic() {
+        if (SHARED_SCENE?.music?.length && !forceEdit) {
+          musicTracks = SHARED_SCENE.music.map((m, i) => ({
+            id: m.id || `shared_aud_${i}`,
+            name: m.name,
+            fileName: m.fileName || "",
+            url: m.src,
+            order: i,
+            isStatic: true
+          }));
+          renderMusicPlaylist();
+          if (musicTracks.length) loadMusicTrack(clamp(savedMusicIndex, 0, musicTracks.length - 1), false);
+          return;
+        }
+
+        const rows = await dbGetAll("music");
+        if (rows.length) {
+          rows.sort((a, b) => (a.order || 0) - (b.order || 0));
+          musicTracks = rows
+            .filter((r) => r && r.blob)
+            .map((r) => ({
+              id: r.id,
+              name: r.name,
+              fileName: r.fileName || r.blob?.name || `${r.name}.mp3`,
+              url: URL.createObjectURL(r.blob),
+              order: r.order || 0,
+              isStatic: false
+            }));
+        } else if (SHARED_SCENE?.music?.length) {
+          musicTracks = SHARED_SCENE.music.map((m, i) => ({
+            id: m.id || `shared_aud_${i}`,
+            name: m.name,
+            fileName: m.fileName || "",
+            url: m.src,
+            order: i,
+            isStatic: true
+          }));
+        }
+        renderMusicPlaylist();
+        if (musicTracks.length) loadMusicTrack(clamp(savedMusicIndex, 0, musicTracks.length - 1), false);
+      }
+
+      function toggleMusicPlay() {
+        if (musicIndex === -1) {
+          if (musicTracks.length) loadMusicTrack(0, true);
+          else if (!IS_GUEST_MODE) musicFileInput.click();
+          return;
+        }
+        activeMedia = "music";
+        if (audioEl.paused) audioEl.play().catch(() => {});
+        else audioEl.pause();
+      }
+
+      function nextMusicTrack() {
+        if (!musicTracks.length) return;
+        if (isShuffle && musicTracks.length > 1) {
+          let rnd = musicIndex;
+          while (rnd === musicIndex) rnd = Math.floor(Math.random() * musicTracks.length);
+          loadMusicTrack(rnd, true);
+        } else {
+          loadMusicTrack((musicIndex + 1) % musicTracks.length, true);
+        }
+      }
+
+      function prevMusicTrack() {
+        if (!musicTracks.length) return;
+        if (audioEl.currentTime > 3) { audioEl.currentTime = 0; return; }
+        loadMusicTrack((musicIndex - 1 + musicTracks.length) % musicTracks.length, true);
+      }
+
+      turntableHotspot.addEventListener("click", () => togglePanel("music"));
+      document.getElementById("musicUploadBtn").addEventListener("click", () => musicFileInput.click());
+      musicFileInput.addEventListener("change", async (e) => {
+        if (IS_GUEST_MODE) return;
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        const wasEmpty = musicTracks.length === 0;
+        let savedCount = 0;
+        let failCount = 0;
+        const baseOrder = Date.now();
+
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const id = `aud_${baseOrder}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+          const name = f.name.replace(/\.[^.]+$/, "");
+          const fileName = f.name;
+          const order = baseOrder + i;
+          const ok = await dbPut("music", { id, name, fileName, blob: f, order });
+          if (ok) savedCount++; else failCount++;
+          musicTracks.push({ id, name, fileName, url: URL.createObjectURL(f), order, isStatic: false });
+        }
+
+        renderMusicPlaylist();
+        if (wasEmpty) loadMusicTrack(0, true);
+        if (failCount > 0) {
+          showToast(`${files.length} şarkı eklendi ancak ${failCount} dosya kalıcı kaydedilemedi.`);
+        } else {
+          showToast(`${savedCount} şarkı pikaba eklendi ve kalıcı kaydedildi.`);
+        }
+        musicFileInput.value = "";
+      });
+
+      document.getElementById("musicPlayBtn").addEventListener("click", toggleMusicPlay);
+      document.getElementById("musicNextBtn").addEventListener("click", nextMusicTrack);
+      document.getElementById("musicPrevBtn").addEventListener("click", prevMusicTrack);
+
+      musicShuffleBtn.addEventListener("click", () => {
+        isShuffle = !isShuffle;
+        musicShuffleBtn.classList.toggle("active", isShuffle);
+        savePrefs();
+        showToast(isShuffle ? "Karışık çalma açık" : "Karışık çalma kapalı");
+      });
+
+      musicRepeatBtn.addEventListener("click", () => {
+        const modes = ["all", "one", "off"];
+        repeatMode = modes[(modes.indexOf(repeatMode) + 1) % modes.length];
+        musicRepeatBtn.classList.toggle("active", repeatMode !== "off");
+        savePrefs();
+        showToast({ all: "Liste Tekrarı", one: "Tek Şarkı Tekrarı", off: "Tekrar Kapalı" }[repeatMode]);
+      });
+
+      audioEl.addEventListener("play", () => { activeMedia = "music"; updateMusicPlayIcon(); });
+      audioEl.addEventListener("pause", updateMusicPlayIcon);
+      audioEl.addEventListener("ended", () => {
+        if (repeatMode === "one") { audioEl.currentTime = 0; audioEl.play().catch(() => {}); }
+        else if (repeatMode === "all" || musicIndex < musicTracks.length - 1) nextMusicTrack();
+        else updateMusicPlayIcon();
+      });
+
+      audioEl.addEventListener("timeupdate", () => {
+        if (musicSeeking || !audioEl.duration) return;
+        musicSeek.value = Math.round((audioEl.currentTime / audioEl.duration) * 1000);
+        musicCurrentTime.textContent = formatTime(audioEl.currentTime);
+        musicDuration.textContent = formatTime(audioEl.duration);
+      });
+
+      musicSeek.addEventListener("pointerdown", () => { musicSeeking = true; });
+      musicSeek.addEventListener("input", () => {
+        if (audioEl.duration) audioEl.currentTime = (Number(musicSeek.value) / 1000) * audioEl.duration;
+      });
+      musicSeek.addEventListener("change", () => { musicSeeking = false; });
+      musicSeek.addEventListener("pointerup", () => { musicSeeking = false; });
+
+      musicVolume.addEventListener("input", () => {
+        const v = Number(musicVolume.value);
+        audioEl.volume = v / 100;
+        musicVolumeVal.textContent = `${v}%`;
+        savePrefs();
+      });
+
+      /* =========================================================
+         9. WEB AUDIO API ORTAM SESLERİ
+      ========================================================= */
+      let audioCtx = null;
+      const ambientState = {
+        vinyl: { active: false, gain: null, nodes: [], vol: 0.45 },
+        fire: { active: false, gain: null, nodes: [], vol: 0.55 }
+      };
+
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+
+      function createVinylSound(ctx) {
+        const sr = ctx.sampleRate, len = sr * 5;
+        const buf = ctx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = buf.getChannelData(ch);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + white * 0.029;
+            b1 = 0.985 * b1 + white * 0.032;
+            b2 = 0.95 * b2 + white * 0.048;
+            let sample = (b0 + b1 + b2) * 0.085;
+            const r = Math.random();
+            if (r > 0.9994) {
+              const amp = 0.25 + Math.random() * 0.55;
+              const decayLen = Math.min(28, len - i);
+              for (let k = 0; k < decayLen; k++) data[i + k] += (Math.random() * 2 - 1) * amp * Math.exp(-k / 4.5);
+            } else if (r < 0.0008) {
+              sample += (Math.random() * 2 - 1) * 0.16;
+            }
+            data[i] += sample;
+          }
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf; src.loop = true;
+        const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 650;
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5200;
+        const gain = ctx.createGain(); gain.gain.value = ambientState.vinyl.vol * 0.45;
+        src.connect(hp).connect(lp).connect(gain).connect(ctx.destination);
+        src.start();
+        return { gain, nodes: [src, hp, lp, gain] };
+      }
+
+      function createFireSound(ctx) {
+        const sr = ctx.sampleRate, len = sr * 6;
+        const rumbleBuf = ctx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = rumbleBuf.getChannelData(ch);
+          let last = 0;
+          for (let i = 0; i < len; i++) {
+            last = (last + 0.025 * (Math.random() * 2 - 1)) / 1.025;
+            data[i] = last * 3.2;
+          }
+        }
+        const rumbleSrc = ctx.createBufferSource();
+        rumbleSrc.buffer = rumbleBuf; rumbleSrc.loop = true;
+        const rumbleLP = ctx.createBiquadFilter(); rumbleLP.type = "lowpass"; rumbleLP.frequency.value = 160;
+        const lfo = ctx.createOscillator(); lfo.frequency.value = 0.42;
+        const lfoGain = ctx.createGain(); lfoGain.gain.value = 45;
+        lfo.connect(lfoGain).connect(rumbleLP.frequency);
+
+        const crackleBuf = ctx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = crackleBuf.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            if (Math.random() > 0.99915) {
+              const burstLen = Math.floor(40 + Math.random() * 190);
+              const amp = 0.3 + Math.random() * 0.65;
+              for (let k = 0; k < burstLen && i + k < len; k++) {
+                data[i + k] += (Math.random() * 2 - 1) * amp * Math.exp(-k / (burstLen * 0.24));
+              }
+            }
+          }
+        }
+        const crackleSrc = ctx.createBufferSource();
+        crackleSrc.buffer = crackleBuf; crackleSrc.loop = true;
+        const crackleBP = ctx.createBiquadFilter(); crackleBP.type = "bandpass"; crackleBP.frequency.value = 1850; crackleBP.Q.value = 0.7;
+
+        const masterGain = ctx.createGain(); masterGain.gain.value = ambientState.fire.vol * 0.7;
+        const rumbleMix = ctx.createGain(); rumbleMix.gain.value = 0.85;
+        const crackleMix = ctx.createGain(); crackleMix.gain.value = 0.65;
+
+        rumbleSrc.connect(rumbleLP).connect(rumbleMix).connect(masterGain);
+        crackleSrc.connect(crackleBP).connect(crackleMix).connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        rumbleSrc.start(); crackleSrc.start(); lfo.start();
+        return { gain: masterGain, nodes: [rumbleSrc, crackleSrc, lfo, lfoGain, rumbleLP, crackleBP, rumbleMix, crackleMix, masterGain] };
+      }
+
+      function toggleAmbient(type) {
+        const st = ambientState[type];
+        const btn = document.getElementById(type === "vinyl" ? "vinylCrackleBtn" : "fireCrackleBtn");
+        if (!st.active) {
+          const ctx = ensureAudioCtx();
+          const built = type === "vinyl" ? createVinylSound(ctx) : createFireSound(ctx);
+          st.gain = built.gain; st.nodes = built.nodes; st.active = true;
+          btn.classList.add("active");
+          showToast(type === "vinyl" ? "Plak cızırtısı açıldı" : "Şömine çıtırtısı açıldı");
+        } else {
+          st.nodes.forEach((n) => { try { n.stop?.(); } catch {} try { n.disconnect?.(); } catch {} });
+          st.nodes = []; st.gain = null; st.active = false;
+          btn.classList.remove("active");
+          showToast(type === "vinyl" ? "Plak cızırtısı kapatıldı" : "Şömine çıtırtısı kapatıldı");
+        }
+      }
+
+      document.getElementById("vinylCrackleBtn").addEventListener("click", () => toggleAmbient("vinyl"));
+      document.getElementById("fireCrackleBtn").addEventListener("click", () => toggleAmbient("fire"));
+      document.getElementById("vinylCrackleVol").addEventListener("input", (e) => {
+        ambientState.vinyl.vol = Number(e.target.value) / 100;
+        if (ambientState.vinyl.gain && audioCtx) ambientState.vinyl.gain.gain.setTargetAtTime(ambientState.vinyl.vol * 0.45, audioCtx.currentTime, 0.04);
+        savePrefs();
+      });
+      document.getElementById("fireCrackleVol").addEventListener("input", (e) => {
+        ambientState.fire.vol = Number(e.target.value) / 100;
+        if (ambientState.fire.gain && audioCtx) ambientState.fire.gain.gain.setTargetAtTime(ambientState.fire.vol * 0.7, audioCtx.currentTime, 0.04);
+        savePrefs();
+      });
+
+      /* =========================================================
+         10. YILBAŞI AĞACI FOTOĞRAF SÜSLERİ & ANI KARTI
+      ========================================================= */
+      const ornamentsLayer = document.getElementById("ornamentsLayer");
+      const ornamentFileInput = document.getElementById("ornamentFileInput");
+      const memoryModal = document.getElementById("memoryModal");
+      const memoryImg = document.getElementById("memoryImg");
+      const memoryPreviewCaption = document.getElementById("memoryPreviewCaption");
+      const memoryNote = document.getElementById("memoryNote");
+      const memoryDate = document.getElementById("memoryDate");
+
+      let ornaments = [];
+      let editingOrnamentId = null;
+      let editingSize = "medium";
+
+      function compressPhotoToDataUrl(file, maxDim = 640, quality = 0.82) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            let w = img.naturalWidth, h = img.naturalHeight;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const c = document.createElement("canvas");
+            c.width = w; c.height = h;
+            c.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Görsel okunamadı")); };
+          img.src = url;
+        });
+      }
+
+      function getTodayFormatted() {
+        const d = new Date();
+        return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+      }
+
+      function createOrnamentElement(item) {
+        const el = document.createElement("div");
+        el.className = "ornament";
+        el.dataset.id = item.id;
+        el.dataset.size = item.size || "medium";
+        el.style.left = `${item.x * 100}%`;
+        el.style.top = `${item.y * 100}%`;
+        el.dataset.tooltip = IS_GUEST_MODE
+          ? (item.note ? `Anı Süsü • "${item.note}" (Açmak için tıkla)` : "Anı Süsü • Büyütmek için tıkla")
+          : (item.note ? `Anı Süsü • "${item.note}" (Taşımak için sürükle)` : "Anı Süsü • İncelemek için tıkla, taşımak için sürükle");
+
+        const dur = (3.4 + (item.id.charCodeAt(item.id.length - 1) % 7) * 0.35).toFixed(2);
+        const delay = (-((item.id.charCodeAt(0) % 10) * 0.4)).toFixed(2);
+
+        el.innerHTML = `
+          <div class="ornament-sway" style="--sway-dur:${dur}s; --sway-delay:${delay}s;">
+            <div class="ornament-hook"></div>
+            <div class="ornament-string"></div>
+            <div class="ornament-polaroid">
+              <div class="ornament-pin"></div>
+              <img src="${item.dataUrl}" alt="Anı fotoğrafı" />
+              <div class="ornament-caption">${escapeHtml(item.note || item.date || "")}</div>
+            </div>
+          </div>
+        `;
+
+        if (IS_GUEST_MODE) {
+          el.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openMemoryCard(item.id);
+          });
+          return el;
+        }
+
+        let startX = 0, startY = 0, moved = false, dragging = false;
+        el.addEventListener("pointerdown", (e) => {
+          if (isCalibrating) return;
+          e.stopPropagation();
+          el.setPointerCapture(e.pointerId);
+          startX = e.clientX; startY = e.clientY; moved = false; dragging = true;
+          el.classList.add("dragging");
+        });
+
+        el.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 5) moved = true;
+          if (!moved) return;
+          const rect = stageEl.getBoundingClientRect();
+          item.x = clamp((e.clientX - rect.left) / rect.width, 0.03, 0.97);
+          item.y = clamp((e.clientY - rect.top) / rect.height, 0.04, 0.92);
+          el.style.left = `${item.x * 100}%`;
+          el.style.top = `${item.y * 100}%`;
+        });
+
+        el.addEventListener("pointerup", async (e) => {
+          if (!dragging) return;
+          dragging = false;
+          el.classList.remove("dragging");
+          try { el.releasePointerCapture(e.pointerId); } catch {}
+          if (moved) {
+            await persistOrnament(item);
+            showToast("Süsün yeni konumu kaydedildi.");
+          } else {
+            openMemoryCard(item.id);
+          }
+        });
+
+        return el;
+      }
+
+      function renderOrnaments() {
+        ornamentsLayer.innerHTML = "";
+        ornaments.forEach((item) => ornamentsLayer.appendChild(createOrnamentElement(item)));
+      }
+
+      async function persistOrnament(item) {
+        if (IS_GUEST_MODE) return;
+        const ok = await dbPut("ornaments", item);
+        if (!ok) {
+          try { localStorage.setItem("yilbasi_ornaments_fallback", JSON.stringify(ornaments)); } catch {}
+        }
+      }
+
+      async function loadOrnaments() {
+        if (SHARED_SCENE?.ornaments && !forceEdit) {
+          ornaments = structuredClone(SHARED_SCENE.ornaments);
+          renderOrnaments();
+          return;
+        }
+        const fromDb = await dbGetAll("ornaments");
+        if (fromDb.length) {
+          ornaments = fromDb;
+        } else if (SHARED_SCENE?.ornaments?.length) {
+          ornaments = structuredClone(SHARED_SCENE.ornaments);
+        } else {
+          try {
+            const fb = localStorage.getItem("yilbasi_ornaments_fallback");
+            if (fb) ornaments = JSON.parse(fb);
+          } catch {}
+        }
+        renderOrnaments();
+      }
+
+      treeHotspot.addEventListener("click", () => {
+        if (IS_GUEST_MODE) {
+          showToast("Ağaçtaki fotoğraflara tıklayıp anı notlarını okuyabilirsin.");
+          return;
+        }
+        ornamentFileInput.click();
+      });
+      document.getElementById("treeBtn").addEventListener("click", () => ornamentFileInput.click());
+
+      ornamentFileInput.addEventListener("change", async (e) => {
+        if (IS_GUEST_MODE) return;
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        const tb = pointsToBounds(calib.tree);
+        let added = 0;
+
+        for (const f of files) {
+          if (!f.type.startsWith("image/")) continue;
+          try {
+            const dataUrl = await compressPhotoToDataUrl(f, 640, 0.82);
+            const tY = 0.14 + Math.random() * 0.7;
+            const spread = 0.18 + tY * 0.72;
+            const relX = 0.5 + (Math.random() - 0.5) * spread;
+            const item = {
+              id: `orn_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              dataUrl,
+              note: "",
+              date: getTodayFormatted(),
+              size: "medium",
+              x: clamp((tb.left + relX * tb.width) / 100, 0.05, 0.95),
+              y: clamp((tb.top + tY * tb.height) / 100, 0.05, 0.9)
+            };
+            ornaments.push(item);
+            await persistOrnament(item);
+            added++;
+          } catch {}
+        }
+
+        renderOrnaments();
+        if (added) showToast(`${added} fotoğraf ağaca asıldı ve kalıcı kaydedildi.`);
+        ornamentFileInput.value = "";
+      });
+
+      function openMemoryCard(id) {
+        const item = ornaments.find((o) => o.id === id);
+        if (!item) return;
+        editingOrnamentId = id;
+        editingSize = item.size || "medium";
+        memoryImg.src = item.dataUrl;
+        memoryNote.value = item.note || "";
+        memoryDate.value = item.date || getTodayFormatted();
+        updateMemoryPreview();
+        updateSizeButtons();
+        memoryModal.classList.add("open");
+      }
+
+      function updateMemoryPreview() {
+        const n = memoryNote.value.trim(), d = memoryDate.value.trim();
+        memoryPreviewCaption.textContent = n && d ? `${n} — ${d}` : (n || d || "Mutlu Yıllar");
+      }
+
+      function updateSizeButtons() {
+        document.querySelectorAll("#memorySizeGroup .size-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.size === editingSize);
+        });
+      }
+
+      memoryNote.addEventListener("input", updateMemoryPreview);
+      memoryDate.addEventListener("input", updateMemoryPreview);
+      document.querySelectorAll("#memorySizeGroup .size-btn").forEach((b) => {
+        b.addEventListener("click", () => { editingSize = b.dataset.size; updateSizeButtons(); });
+      });
+
+      document.getElementById("saveMemoryBtn").addEventListener("click", async () => {
+        const item = ornaments.find((o) => o.id === editingOrnamentId);
+        if (!item) return;
+        item.note = memoryNote.value.trim();
+        item.date = memoryDate.value.trim();
+        item.size = editingSize;
+        await persistOrnament(item);
+        renderOrnaments();
+        memoryModal.classList.remove("open");
+        showToast("Anı kartı kalıcı olarak güncellendi.");
+      });
+
+      document.getElementById("deleteMemoryBtn").addEventListener("click", async () => {
+        if (!editingOrnamentId) return;
+        ornaments = ornaments.filter((o) => o.id !== editingOrnamentId);
+        await dbDelete("ornaments", editingOrnamentId);
+        try { localStorage.setItem("yilbasi_ornaments_fallback", JSON.stringify(ornaments)); } catch {}
+        renderOrnaments();
+        memoryModal.classList.remove("open");
+        showToast("Fotoğraf süsü kaldırıldı.");
+      });
+
+      document.getElementById("closeMemoryBtn").addEventListener("click", () => memoryModal.classList.remove("open"));
+
+      /* =========================================================
+         11. PAYLAŞIM PAKETİ (sahne-verisi.js) OLUŞTURUCU
+      ========================================================= */
+      const shareModal = document.getElementById("shareModal");
+      const shareSummary = document.getElementById("shareSummary");
+      const shareFolderTree = document.getElementById("shareFolderTree");
+      const shareGuestModeCheck = document.getElementById("shareGuestModeCheck");
+
+      function openShareModal() {
+        closeAllPanels();
+        const mediaFiles = [
+          ...tvTracks.map((t) => t.fileName || `${t.name}.mp4`),
+          ...musicTracks.map((m) => m.fileName || `${m.name}.mp3`)
+        ];
+
+        shareSummary.innerHTML = `
+          <div>• <strong>${ornaments.length} fotoğraf süsü</strong> (notları ve konumlarıyla doğrudan <code>sahne-verisi.js</code> içine gömülecek)</div>
+          <div>• <strong>${tvTracks.length} TV videosu</strong> ve <strong>${musicTracks.length} pikap şarkısı</strong></div>
+          <div>• <strong>Oda görseli</strong> (<code>oda.jpg</code>) ve tüm hizalama/kar/loşluk ayarları</div>
+        `;
+
+        const treeLines = [
+          "yilbasi-odasi/",
+          "├── index.html",
+          "├── oda.jpg",
+          "├── sahne-verisi.js"
+        ];
+        if (mediaFiles.length) {
+          treeLines.push("└── medya/");
+          mediaFiles.forEach((fname, idx) => {
+            const branch = idx === mediaFiles.length - 1 ? "    └── " : "    ├── ";
+            treeLines.push(`${branch}${fname}`);
+          });
+        }
+        shareFolderTree.textContent = treeLines.join("\n");
+        shareModal.classList.add("open");
+      }
+
+      document.getElementById("shareBtn").addEventListener("click", openShareModal);
+      document.getElementById("closeShareBtn").addEventListener("click", () => shareModal.classList.remove("open"));
+
+      document.getElementById("downloadSceneBtn").addEventListener("click", () => {
+        const payload = {
+          version: 1,
+          guestMode: shareGuestModeCheck.checked,
+          roomSrc: "oda.jpg",
+          calib,
+          prefs: {
+            snowModeIndex,
+            dimmer: Number(dimmerSlider.value),
+            tvVolume: Number(tvVolume.value),
+            musicVolume: Number(musicVolume.value),
+            vinylCrackleVol: Math.round(ambientState.vinyl.vol * 100),
+            fireCrackleVol: Math.round(ambientState.fire.vol * 100),
+            isShuffle,
+            repeatMode,
+            tvIndex: Math.max(0, tvIndex),
+            musicIndex: Math.max(0, musicIndex)
+          },
+          ornaments: ornaments.map((o) => ({
+            id: o.id,
+            dataUrl: o.dataUrl,
+            note: o.note || "",
+            date: o.date || "",
+            size: o.size || "medium",
+            x: o.x,
+            y: o.y
+          })),
+          videos: tvTracks.map((t, i) => {
+            const fn = t.fileName || `${t.name}.mp4`;
+            return {
+              id: `v_${i + 1}`,
+              name: t.name,
+              fileName: fn,
+              src: `medya/${encodeURIComponent(fn)}`
+            };
+          }),
+          music: musicTracks.map((m, i) => {
+            const fn = m.fileName || `${m.name}.mp3`;
+            return {
+              id: `m_${i + 1}`,
+              name: m.name,
+              fileName: fn,
+              src: `medya/${encodeURIComponent(fn)}`
+            };
+          })
+        };
+
+        const jsContent =
+          "// Yılbaşı Oturma Odası Paylaşım Verisi\n" +
+          "window.YILBASI_SAHNE = " +
+          JSON.stringify(payload, null, 2).replace(/<\/script>/gi, "<\\/script>") +
+          ";\n";
+
+        const blob = new Blob([jsContent], { type: "application/javascript;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "sahne-verisi.js";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("sahne-verisi.js indirildi! Klasörüne koyup yayınlayabilirsin.");
+      });
+
+      /* =========================================================
+         12. HİZALAMA (KALİBRASYON)
+      ========================================================= */
+      const calibrationOverlay = document.getElementById("calibrationOverlay");
+      const calibBanner = document.getElementById("calibBanner");
+      const calibPoly = document.getElementById("calibPoly");
+
+      let isCalibrating = false;
+      let calibTarget = "tv";
+      const QUAD_LABELS = ["Sol Üst", "Sağ Üst", "Sağ Alt", "Sol Alt"];
+
+      function updateCalibPolygon() {
+        calibPoly.setAttribute("points", calib[calibTarget].map((p) => `${p.x * 100},${p.y * 100}`).join(" "));
+      }
+
+      function renderCalibrationHandles() {
+        calibrationOverlay.querySelectorAll(".calib-handle").forEach((h) => h.remove());
+        const pts = calib[calibTarget];
+        updateCalibPolygon();
+
+        pts.forEach((pt, idx) => {
+          const handle = document.createElement("div");
+          handle.className = "calib-handle";
+          handle.dataset.label = pts.length === 4 ? QUAD_LABELS[idx] : `${idx + 1}`;
+          handle.style.left = `${pt.x * 100}%`;
+          handle.style.top = `${pt.y * 100}%`;
+
+          let dragging = false;
+          handle.addEventListener("pointerdown", (e) => {
+            e.stopPropagation();
+            handle.setPointerCapture(e.pointerId);
+            dragging = true;
+          });
+
+          handle.addEventListener("pointermove", (e) => {
+            if (!dragging) return;
+            const rect = stageEl.getBoundingClientRect();
+            const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+            const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+
+            if (calibTarget === "tree" || calibTarget === "turntable") {
+              const adjH = idx === 0 ? 1 : idx === 1 ? 0 : idx === 2 ? 3 : 2;
+              const adjV = idx === 0 ? 3 : idx === 1 ? 2 : idx === 2 ? 1 : 0;
+              pts[idx].x = nx; pts[idx].y = ny;
+              pts[adjH].y = ny; pts[adjV].x = nx;
+              calibrationOverlay.querySelectorAll(".calib-handle").forEach((hEl, i) => {
+                hEl.style.left = `${pts[i].x * 100}%`;
+                hEl.style.top = `${pts[i].y * 100}%`;
+              });
+            } else {
+              pts[idx].x = nx; pts[idx].y = ny;
+              handle.style.left = `${nx * 100}%`;
+              handle.style.top = `${ny * 100}%`;
+            }
+
+            updateCalibPolygon();
+            applyLayoutFromCalibration();
+          });
+
+          handle.addEventListener("pointerup", (e) => {
+            if (!dragging) return;
+            dragging = false;
+            try { handle.releasePointerCapture(e.pointerId); } catch {}
+            saveCalibration();
+          });
+
+          calibrationOverlay.appendChild(handle);
+        });
+      }
+
+      function startCalibration(target = "tv") {
+        if (IS_GUEST_MODE) return;
+        closeAllPanels();
+        isCalibrating = true;
+        calibTarget = target;
+        stageEl.classList.add("calibrating");
+        calibrationOverlay.classList.add("active");
+        calibBanner.classList.add("active");
+        document.getElementById("calibBtn").classList.add("active");
+        document.querySelectorAll(".calib-tab").forEach((t) => t.classList.toggle("active", t.dataset.target === calibTarget));
+        renderCalibrationHandles();
+      }
+
+      function stopCalibration() {
+        if (!isCalibrating) return;
+        isCalibrating = false;
+        stageEl.classList.remove("calibrating");
+        calibrationOverlay.classList.remove("active");
+        calibBanner.classList.remove("active");
+        document.getElementById("calibBtn").classList.remove("active");
+        saveCalibration();
+        showToast("Hizalama koordinatları kaydedildi.");
+      }
+
+      document.getElementById("calibBtn").addEventListener("click", () => isCalibrating ? stopCalibration() : startCalibration("tv"));
+      document.getElementById("tvCalibQuickBtn").addEventListener("click", () => startCalibration("tv"));
+      document.getElementById("calibDoneBtn").addEventListener("click", stopCalibration);
+
+      document.querySelectorAll(".calib-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          calibTarget = tab.dataset.target;
+          document.querySelectorAll(".calib-tab").forEach((t) => t.classList.toggle("active", t === tab));
+          renderCalibrationHandles();
+        });
+      });
+
+      document.getElementById("calibResetBtn").addEventListener("click", () => {
+        calib[calibTarget] = structuredClone(DEFAULT_CALIB[calibTarget]);
+        saveCalibration();
+        applyLayoutFromCalibration();
+        renderCalibrationHandles();
+        showToast("Seçili bölge varsayılan konuma sıfırlandı.");
+      });
+
+      /* =========================================================
+         13. LOŞLUK, TEMİZ GÖRÜNÜM, TOOLTIP & KISAYOLLAR
+      ========================================================= */
+      const dimmerSlider = document.getElementById("dimmerSlider");
+      const ambientOverlay = document.getElementById("ambientOverlay");
+      const dockEl = document.getElementById("dock");
+      const restoreDockBtn = document.getElementById("restoreDockBtn");
+
+      function applyDimmer(val) {
+        ambientOverlay.style.setProperty("--dimness", (val / 100).toFixed(2));
+      }
+
+      dimmerSlider.addEventListener("input", () => { applyDimmer(Number(dimmerSlider.value)); savePrefs(); });
+
+      document.getElementById("cleanViewBtn").addEventListener("click", () => {
+        closeAllPanels();
+        dockEl.classList.add("hidden-clean");
+        restoreDockBtn.classList.add("visible");
+      });
+      restoreDockBtn.addEventListener("click", () => {
+        dockEl.classList.remove("hidden-clean");
+        restoreDockBtn.classList.remove("visible");
+      });
+
+      const tooltipEl = document.getElementById("tooltip");
+      document.addEventListener("pointermove", (e) => {
+        if (isCalibrating) { tooltipEl.classList.remove("visible"); return; }
+        const target = e.target.closest("[data-tooltip]");
+        if (target && !target.classList.contains("dragging")) {
+          tooltipEl.textContent = target.dataset.tooltip;
+          tooltipEl.style.left = `${e.clientX}px`;
+          tooltipEl.style.top = `${e.clientY - 12}px`;
+          tooltipEl.classList.add("visible");
+        } else {
+          tooltipEl.classList.remove("visible");
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        const tag = document.activeElement?.tagName;
+        const isTyping = tag === "INPUT" || tag === "TEXTAREA";
+
+        if (e.code === "Escape") {
+          if (isCinemaOpen) { closeCinemaMode(); return; }
+          if (isCalibrating) { stopCalibration(); return; }
+          if (shareModal.classList.contains("open")) { shareModal.classList.remove("open"); return; }
+          if (memoryModal.classList.contains("open")) { memoryModal.classList.remove("open"); return; }
+          if (roomModal.classList.contains("open")) { roomModal.classList.remove("open"); return; }
+          closeAllPanels();
+          return;
+        }
+
+        if (e.code === "Space" && !isTyping) {
+          e.preventDefault();
+          if (isCinemaOpen || activeMedia === "tv") {
+            if (tvTracks.length) toggleTvPlay();
+            else if (musicTracks.length) toggleMusicPlay();
+          } else {
+            if (musicTracks.length) toggleMusicPlay();
+            else if (tvTracks.length) toggleTvPlay();
+          }
+        }
+      });
+
+      function savePrefs() {
+        if (IS_GUEST_MODE) return;
+        try {
+          localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify({
+            snowModeIndex,
+            dimmer: Number(dimmerSlider.value),
+            tvVolume: Number(tvVolume.value),
+            musicVolume: Number(musicVolume.value),
+            vinylCrackleVol: Math.round(ambientState.vinyl.vol * 100),
+            fireCrackleVol: Math.round(ambientState.fire.vol * 100),
+            isShuffle,
+            repeatMode,
+            tvIndex: Math.max(0, tvIndex),
+            musicIndex: Math.max(0, musicIndex)
+          }));
+        } catch {}
+      }
+
+      function applyPrefsObject(p) {
+        if (!p) return;
+        if (Number.isInteger(p.snowModeIndex) && p.snowModeIndex >= 0 && p.snowModeIndex < SNOW_MODES.length) snowModeIndex = p.snowModeIndex;
+        if (typeof p.dimmer === "number") dimmerSlider.value = clamp(p.dimmer, 0, 100);
+        if (typeof p.tvVolume === "number") {
+          const v = clamp(p.tvVolume, 0, 100);
+          tvVolume.value = v;
+          tvVideo.volume = v / 100;
+          tvVolumeVal.textContent = `${v}%`;
+        }
+        if (typeof p.musicVolume === "number") {
+          const v = clamp(p.musicVolume, 0, 100);
+          musicVolume.value = v;
+          audioEl.volume = v / 100;
+          musicVolumeVal.textContent = `${v}%`;
+        }
+        if (typeof p.vinylCrackleVol === "number") {
+          const v = clamp(p.vinylCrackleVol, 0, 100);
+          document.getElementById("vinylCrackleVol").value = v;
+          ambientState.vinyl.vol = v / 100;
+        }
+        if (typeof p.fireCrackleVol === "number") {
+          const v = clamp(p.fireCrackleVol, 0, 100);
+          document.getElementById("fireCrackleVol").value = v;
+          ambientState.fire.vol = v / 100;
+        }
+        if (typeof p.isShuffle === "boolean") {
+          isShuffle = p.isShuffle;
+          musicShuffleBtn.classList.toggle("active", isShuffle);
+        }
+        if (["all", "one", "off"].includes(p.repeatMode)) {
+          repeatMode = p.repeatMode;
+          musicRepeatBtn.classList.toggle("active", repeatMode !== "off");
+        }
+        if (Number.isInteger(p.tvIndex)) savedTvIndex = p.tvIndex;
+        if (Number.isInteger(p.musicIndex)) savedMusicIndex = p.musicIndex;
+      }
+
+      function loadPrefs() {
+        if (SHARED_SCENE?.prefs && !forceEdit) {
+          applyPrefsObject(SHARED_SCENE.prefs);
+          return;
+        }
+        try {
+          const raw = localStorage.getItem(STORAGE_PREFS_KEY);
+          if (raw) applyPrefsObject(JSON.parse(raw));
+          else if (SHARED_SCENE?.prefs) applyPrefsObject(SHARED_SCENE.prefs);
+        } catch {}
+      }
+
+      window.addEventListener("resize", applyLayoutFromCalibration);
+
+      async function boot() {
+        loadPrefs();
+        applyDimmer(Number(dimmerSlider.value));
+        applyLayoutFromCalibration();
+        syncSnowflakes();
+        requestAnimationFrame(animateSnow);
+        startTvFramePump();
+        await initRoomBackground();
+        await loadOrnaments();
+        await loadSavedVideos();
+        await loadSavedMusic();
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
