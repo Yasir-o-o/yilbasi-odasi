@@ -1,7 +1,7 @@
 // Yılbaşı Oturma Odası Paylaşım Verisi
 window.YILBASI_SAHNE = {
   "version": 1,
-  "guestMode": false,
+  "guestMode": true,
   "roomSrc": "oda.jpg",
   "calib": {
     "tv": [
